@@ -56,6 +56,8 @@ interface LabCore {
   /** File extensions the core takes, lower case, the first ones preferred as the game. */
   extensions: string[]
   bios: boolean
+  /** What the BIOS picker says for this core; "BIOS (opcional)" when left out. */
+  biosHint?: string
 }
 
 const CORES: LabCore[] = [
@@ -84,6 +86,14 @@ const CORES: LabCore[] = [
     module: '/cores-lab/assets/pcsx_rearmed_rl.mjs',
     extensions: ['m3u', 'cue', 'chd', 'pbp', 'ccd', 'toc', 'exe', 'img', 'bin'],
     bios: true,
+  },
+  {
+    id: 'geolith',
+    label: 'Neo Geo — Geolith (versão de 1 dez, com as nossas duas correções)',
+    module: '/cores-lab/assets/geolith_rl.mjs',
+    extensions: ['neo'],
+    bios: true,
+    biosHint: 'BIOS (obrigatória: aes.zip ou neogeo.zip)',
   },
 ]
 
@@ -509,6 +519,7 @@ const todayButton = document.getElementById('today-go') as HTMLButtonElement
 function showCoreChoice(): void {
   const core = selectedCore()
   biosLabel.style.display = core.bios ? '' : 'none'
+  biosLabel.firstChild!.textContent = `${core.biosHint ?? 'BIOS (opcional)'} `
   todayButton.disabled = !core.today
   todayButton.title = core.today ? '' : 'a página não tem o pacote de hoje deste core: compare com o app'
   gameInput.accept = [...core.extensions.map((extension) => `.${extension}`), ...(core.bios ? [] : ['.zip'])].join(',')

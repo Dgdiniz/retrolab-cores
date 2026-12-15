@@ -1,12 +1,13 @@
 // Drives the lab page as a person would: choose a core, choose a game file,
 // press play, and read the page's numbers.
 //
-// usage: node pick_game.mjs <page url> <core id> <game file> <seconds> <output png> [--today]
+// usage: node pick_game.mjs <page url> <core id> <game file> <seconds> <output png> [--today] [--bios <file>]...
 //
 // Run it from a folder where the `playwright` package resolves.
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 const [url, coreId, game, seconds, png, ...flags] = process.argv.slice(2)
+const biosFiles = flags.flatMap((flag, i) => (flag === '--bios' ? [flags[i + 1]] : []))
 const require = createRequire(resolve(process.cwd(), 'package.json'))
 const { chromium } = require('playwright')
 const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
@@ -22,6 +23,10 @@ await page.setInputFiles('#game', game)
 await page.waitForFunction(() => !/lendo|nenhum jogo|escolha um jogo/.test(document.getElementById('chosen').textContent), null, { timeout: 180000 })
 const chosen = await page.textContent('#chosen')
 const readMs = Date.now() - started
+if (biosFiles.length) {
+  await page.setInputFiles('#bios', biosFiles)
+  await page.waitForTimeout(1500)
+}
 await page.click('#hosted-go')
 await page.waitForFunction(() => /quadros\/s/.test(document.getElementById('stats').textContent), null, { timeout: 180000 })
 if (flags.includes('--today')) await page.click('#today-go')
