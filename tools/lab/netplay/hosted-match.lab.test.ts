@@ -4,7 +4,11 @@
 //
 // usage, from the app folder:
 //   RL_MODULE=<module.mjs> RL_GAME=<game file> [RL_FRAMES=3600] [RL_LATENCY=60] \
+//     [RL_SYSTEM=<bios file>,<another>] \
 //     npx vitest run --config cores-lab/vitest.lab.config.ts cores-lab/netplay
+//
+// Both sides are given one calendar clock, held, as a session gives its two
+// sides: a core that emulates a clock then starts the same on both.
 import { appendFileSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -127,8 +131,12 @@ describe('a match of two hosted cores through the app\'s netplay engine', () => 
     const game = readFileSync(gamePath)
     const { default: createModule } = await import(/* @vite-ignore */ pathToFileURL(modulePath).href)
     const quiet = { print() {}, printErr() {} }
+    const files = Object.fromEntries(
+      (process.env.RL_SYSTEM ?? '').split(',').filter(Boolean).map((path) => [basename(path), new Uint8Array(readFileSync(resolve(path)))]),
+    )
+    const clock = { startMs: Date.UTC(2026, 0, 1, 12, 0, 0), utcOffsetSeconds: 0, held: true }
     const boot = async () => (await HostedCore.create(createModule, {
-      game: new Uint8Array(game), name: basename(gamePath), moduleOptions: quiet,
+      game: new Uint8Array(game), name: basename(gamePath), files, clock, moduleOptions: quiet,
     })) as Hosted
     const hostCore = await boot()
     const guestCore = await boot()
