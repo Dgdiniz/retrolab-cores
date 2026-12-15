@@ -2,7 +2,7 @@
 // state loaded back, the frame run again) and prints the ranges of state
 // bytes that differ at the first check where they do.
 //
-// usage: RL_HOST_WEB=<folder> node state_ranges.mjs <module.mjs> <game> <seed> [--system file]... [--frames N] [--late-port P] [--every N] [--variant NAME] [--sender-keeps]
+// usage: RL_HOST_WEB=<folder> node state_ranges.mjs <module.mjs> <game> <seed> [--system file]... [--frames N] [--late-port P] [--every N] [--variant NAME] [--sender-keeps] [--draw-again]
 //
 // Variants: wrong (the default: a frame with a wrong guess, the state loaded
 // back, the frame run again), same (the frame run with the right buttons,
@@ -38,7 +38,16 @@ const a = await bootAlone(), b = await bootAlone()
 const first = a.saveState()
 if (!args.includes('--sender-keeps')) a.loadState(first)
 b.loadState(first)
-const run = (core, f, lateValue, headless) => { core.setInput(LATE, lateValue); core.setInput(1 - LATE, prompt[f]); if (headless) core.runFrameHeadless(); else { core.runFrame(); core.takeAudio(1 << 20) } }
+// --draw-again: frames run again are drawn too (still told they are a replay),
+// for a core in which skipping the picture changes the machine.
+const DRAW_AGAIN = args.includes('--draw-again')
+const run = (core, f, lateValue, headless) => {
+  core.setInput(LATE, lateValue)
+  core.setInput(1 - LATE, prompt[f])
+  if (headless && !DRAW_AGAIN) core.runFrameHeadless()
+  else if (headless) { core.runFrameAs({ present: true, phase: 'replay' }); core.takeAudio(1 << 20) }
+  else { core.runFrame(); core.takeAudio(1 << 20) }
+}
 for (let f = 0; f < FRAMES; f++) {
   run(a, f, late[f], false)
   const s = b.saveState()
