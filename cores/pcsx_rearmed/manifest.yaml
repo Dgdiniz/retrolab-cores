@@ -1,25 +1,26 @@
-# PlayStation, with our patch on top. The interpreter only: the recompiler
-# writes machine code as it runs, which a WebAssembly module cannot do.
-#
-# The commit is the one of the package RetroLab serves today: the head of
-# EmulatorJS's copy of the project, 18 commits of theirs on top of the
-# libretro project's history, which the libretro repository's address serves
-# as well. The patch stays a file here, and the mirror gets no retrolab
-# branch, until it is carried to the original's own main branch.
+# PlayStation. Built from our mirror of the original project: the original's
+# commit with our changes on top, one commit each, on the mirror's retrolab
+# branch. The interpreter only: the recompiler writes machine code as it
+# runs, which a WebAssembly module cannot do. The renderer is peops, the one
+# the makefile took for Emscripten before it moved to neon, and the one the
+# earlier builds of this repository ran (commit 588e133 with a patch).
 id: pcsx_rearmed
 systems: [psx]
 
 origin:
   repository: libretro/pcsx_rearmed
-  commit: 588e1338f85a5867e46245f861e3d5958e7a4592
+  commit: e18c57469424764a191275868fa292da5899cb42
 
-patches:
-  - patches/pcsx_rearmed/0001-keep-in-the-state-what-a-rollback-needs.patch
+mirror:
+  repository: Dgdiniz/pcsx_rearmed
+  branch: retrolab
+  commit: 9474ebad97367b2ff537c3bedf3f899e5560564f
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
   makefile: Makefile.libretro
-  arguments: [platform=emscripten, STATIC_LINKING=0]
+  arguments: [platform=emscripten, STATIC_LINKING=0, BUILTIN_GPU=peops]
   library: libpcsx_rearmed_libretro.a
   link: [-sUSE_ZLIB=1]
 

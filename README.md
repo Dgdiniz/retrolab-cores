@@ -19,10 +19,10 @@ in.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.
-- `patches/<id>/` holds a change that is not on a mirror yet, one file
-  each, applied in order, opening with what it changes, why, and how that
-  was measured. Today only PCSX ReARMed has one, until its change is carried
-  to the original's own main branch.
+- `patches/<id>/`, when a core has one, holds a change that is not on a
+  mirror yet, one file each, applied in order, opening with what it
+  changes, why, and how that was measured. None does today: every change is
+  a commit on a mirror.
 - `tools/build/` builds: `build_core.py` is the one command;
   `gather_objects.sh` stands where a makefile would link; `link_module.sh`
   links a core with the host.
@@ -70,7 +70,7 @@ measures.
 
 ## Licence
 
-MIT (`LICENSE`), except the files under `patches/`: each one changes the code
+MIT (`LICENSE`), except any file under `patches/`: each one changes the code
 of the core it is named after and is under that core's licence, which the
 core's manifest names. Our commits on each mirror are under the licence of
 that core too.
