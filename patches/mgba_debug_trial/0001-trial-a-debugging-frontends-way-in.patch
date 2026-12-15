@@ -23,10 +23,10 @@ inside the module costs 0.85 ms against 0.39 ms for the ordinary call
 
 The trial was first written against the commit of the package in use today
 (another repository's copy of the project at 1d9dbb1, with a makefile of
-its own); that version is in this repository's history (e6e8f97). Between
-the two commits the core interface changed how a register is read and
-written (a 32-bit value, where it took a pointer to anything), which
-changed four calls here and nothing else.
+its own); that version is in this repository's history: `git log --follow`
+on this file finds it. Between the two commits the core interface changed
+how a register is read and written (a 32-bit value, where it took a pointer
+to anything), which changed four calls here and nothing else.
 
 Two things a frontend has to know. A processor waiting for an interrupt
 runs no instruction, so one step then passes the time until it wakes, which
