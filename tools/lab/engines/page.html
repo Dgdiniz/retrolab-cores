@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>one run of a game, for comparing engines</title>
+<script type="module">
+import { HostedCore } from '/hosted-core.mjs'
+import { trace } from '/trace.mjs'
+const bytesOf = async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer())
+try {
+  const plan = await (await fetch('/plan.json')).json()
+  const { default: createModule } = await import('/module.mjs')
+  const files = {}
+  for (const file of plan.files) files[file] = await bytesOf(`/system/${encodeURIComponent(file)}`)
+  const game = await bytesOf('/game')
+  window.__result = await trace({ HostedCore, createModule, game, name: plan.name, files, frames: plan.frames, every: plan.every, seed: plan.seed })
+} catch (error) {
+  window.__result = { error: String(error && error.stack || error) }
+}
+</script>
