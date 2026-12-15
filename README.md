@@ -25,14 +25,15 @@ in.
   links a core with the host.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
-- `tools/lab/` is for trying a built core by hand: a local page to play on,
-  a match of two players through a netplay engine, a tool that says where
-  two states differ after a rollback, a probe of whether a loaded state
-  brings the save memory back, a tool that loads one build's state into
-  another build, a comparison of one match across JavaScript engines, the
-  debugging trial on mGBA, and `try_recipe.py`, a first look at a core that
-  has no manifest yet: it compiles the core from a source archive, links it
-  with the host and runs the checks, and says how far it got.
+- `tools/lab/` is for trying a built core by hand: a local page to play on
+  and a match of two players through a netplay engine (these two run only
+  inside the RetroLab application, whose code is not public), a tool that
+  says where two states differ after a rollback, a probe of whether a loaded
+  state brings the save memory back, a tool that loads one build's state
+  into another build, a comparison of one match across JavaScript engines,
+  the debugging trial on mGBA, and `try_recipe.py`, a first look at a core
+  that has no manifest yet: it compiles the core from a source archive,
+  links it with the host and runs the checks, and says how far it got.
 
 ## Building a core
 
@@ -60,3 +61,9 @@ write the lock:
 No game, no BIOS and no core's source: sources are fetched from the
 original projects, and games used to measure stay on the computer of whoever
 measures.
+
+## Licence
+
+MIT (`LICENSE`), except the files under `patches/`: each one changes the code
+of the core it is named after and is under that core's licence, which the
+core's manifest names.
