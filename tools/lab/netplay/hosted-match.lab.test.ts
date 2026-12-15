@@ -137,6 +137,8 @@ describe('a match of two hosted cores through the app\'s netplay engine', () => 
     const clock = { startMs: Date.UTC(2026, 0, 1, 12, 0, 0), utcOffsetSeconds: 0, held: true }
     const boot = async () => (await HostedCore.create(createModule, {
       game: new Uint8Array(game), name: basename(gamePath), files, clock, moduleOptions: quiet,
+      // RL_DRAW_AGAIN=1: for a core in which the picture is part of the machine.
+      drawFramesRunAgain: process.env.RL_DRAW_AGAIN === '1',
     })) as Hosted
     const hostCore = await boot()
     const guestCore = await boot()
