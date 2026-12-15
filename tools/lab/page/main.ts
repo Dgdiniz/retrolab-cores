@@ -31,7 +31,7 @@ function log(message: string): void {
   logBox.scrollTop = logBox.scrollHeight
   console.log('[lab]', message)
 }
-const report = (e: unknown) => log(`ERRO ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)
+const report = (e: unknown) => log(`ERROR ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)
 
 async function bytesOf(url: string): Promise<Uint8Array> {
   const response = await fetch(url)
@@ -89,11 +89,11 @@ const CORES: LabCore[] = [
   },
   {
     id: 'geolith',
-    label: 'Neo Geo — Geolith (versão de 1 dez, com as nossas duas correções)',
+    label: 'Neo Geo — Geolith (commit b165a0d, with our two patches)',
     module: '/cores-lab/assets/geolith_rl.mjs',
     extensions: ['neo'],
     bios: true,
-    biosHint: 'BIOS (obrigatória: aes.zip ou neogeo.zip)',
+    biosHint: 'BIOS (required: aes.zip or neogeo.zip)',
   },
 ]
 
@@ -140,7 +140,7 @@ async function readChosen(files: File[], core: LabCore): Promise<ChosenGame> {
   }
   const name = pickGame(Object.keys(loaded), core)
   if (!name) {
-    throw new Error(`nenhum arquivo que o ${core.id} abra (${core.extensions.join(', ')}) entre: ${Object.keys(loaded).join(', ')}`)
+    throw new Error(`no file that ${core.id} opens (${core.extensions.join(', ')}) among: ${Object.keys(loaded).join(', ')}`)
   }
   const { [name]: bytes, ...siblings } = loaded
   return { name, bytes, siblings }
@@ -235,7 +235,7 @@ function controllerButtons(slot: number): number {
 const playerButtons = (player: number) =>
   player === 0 ? scriptedButtons | keyboardButtons | controllerButtons(0) : controllerButtons(1)
 
-window.addEventListener('gamepadconnected', (event) => log(`controle ligado: ${event.gamepad.id}`))
+window.addEventListener('gamepadconnected', (event) => log(`controller connected: ${event.gamepad.id}`))
 
 // ---- the hosted core ---------------------------------------------------------
 
@@ -312,7 +312,7 @@ async function hostedBoot(input: BootInput = {}): Promise<Record<string, unknown
   followShape()
   if (audioReady) audio.setEmulator(soundSource(hosted))
   resetStats()
-  log(`cola: ${info.library} ${info.version}, ${game.name} (${megabytes(size)}), ${info.baseWidth}x${info.baseHeight}, ${info.fps.toFixed(4)} qps, ${info.sampleRate} Hz, subiu em ${bootMs.toFixed(1)} ms`)
+  log(`hosted: ${info.library} ${info.version}, ${game.name} (${megabytes(size)}), ${info.baseWidth}x${info.baseHeight}, ${info.fps.toFixed(4)} fps, ${info.sampleRate} Hz, started in ${bootMs.toFixed(1)} ms`)
   return { ...info, bootMs }
 }
 
@@ -408,12 +408,12 @@ function resetStats(): void {
 function saveStateNow(): void {
   if (!hosted) return
   savedState = hosted.saveState() as Uint8Array
-  log(`estado salvo: ${savedState.length} bytes, no quadro ${hosted.frameCount}`)
+  log(`state saved: ${savedState.length} bytes, at frame ${hosted.frameCount}`)
 }
 
 function loadStateNow(): void {
   if (!hosted || !savedState) return
-  log(hosted.loadState(savedState) ? 'estado carregado' : 'o core recusou o estado')
+  log(hosted.loadState(savedState) ? 'state loaded' : 'the core refused the state')
 }
 
 // ---- today's package ---------------------------------------------------------
@@ -425,7 +425,7 @@ let todayScripted = 0
 
 async function todayBoot(input: BootInput = {}): Promise<Record<string, unknown>> {
   const core = CORES.find((entry) => entry.id === (input.coreId ?? 'fceumm')) ?? CORES[0]
-  if (!core.today) throw new Error(`a página não tem o pacote de hoje do ${core.id}: compare com o app`)
+  if (!core.today) throw new Error(`this page does not carry today's package of ${core.id}: compare in the application`)
   today?.destroy()
   today = null
   // A canvas belongs to one core for life, so each package gets a new one.
@@ -435,13 +435,13 @@ async function todayBoot(input: BootInput = {}): Promise<Record<string, unknown>
   const game = input.game ?? { name: 'rl-test.nes', bytes: await bytesOf('/cores-lab/assets/rl-test.nes.bin'), siblings: {} }
   const started = performance.now()
   today = new LibRetroRunner()
-  today.setFailureListener((message) => log(`pacote de hoje FALHOU: ${message}`))
+  today.setFailureListener((message) => log(`today's package FAILED: ${message}`))
   await today.init({ js, wasm }, canvas, core.id)
   await today.loadRom(game.bytes, game.name)
   todayHeld = 0
   todayScripted = 0
   const bootMs = performance.now() - started
-  log(`pacote de hoje: ${core.id} subiu em ${bootMs.toFixed(1)} ms`)
+  log(`today's package: ${core.id} started in ${bootMs.toFixed(1)} ms`)
   return { bootMs }
 }
 
@@ -497,13 +497,13 @@ window.setInterval(() => {
   const pads = navigator.getGamepads().filter((pad) => pad?.connected).length
   const picture = hosted.picture
   statsBox.textContent =
-    `${hostedCore.id}: ${(frames / seconds).toFixed(1)} quadros/s (o core pede ${hosted.info.fps.toFixed(2)})`
-    + ` · um quadro: ${recent.mean.toFixed(2)} ms em média, ${recent.p95.toFixed(2)} ms nos 5% piores`
-    + ` · desenhar: ${draw.mean.toFixed(2)} ms · quadros descartados: ${hostedStats.dropped}\n`
-    + `imagem: ${picture.width}x${picture.height} · memória do core: ${megabytes(hosted.memoryBuffer.byteLength)} · controles: ${pads}`
+    `${hostedCore.id}: ${(frames / seconds).toFixed(1)} frames/s (the core asks for ${hosted.info.fps.toFixed(2)})`
+    + ` · a frame: ${recent.mean.toFixed(2)} ms on average, ${recent.p95.toFixed(2)} ms in the worst 5%`
+    + ` · drawing: ${draw.mean.toFixed(2)} ms · frames dropped: ${hostedStats.dropped}\n`
+    + `picture: ${picture.width}x${picture.height} · core memory: ${megabytes(hosted.memoryBuffer.byteLength)} · controllers: ${pads}`
     + (health
-      ? ` · som: fila de ${health.fillMs.toFixed(0)} ms, faltas ${health.underrunsDelta}, descartes ${health.dropsDelta}, correção ${health.rateCorrectionPpm} ppm`
-      : ' · som: desligado')
+      ? ` · sound: ${health.fillMs.toFixed(0)} ms queued, ${health.underrunsDelta} underruns, ${health.dropsDelta} drops, rate correction ${health.rateCorrectionPpm} ppm`
+      : ' · sound: off')
   if (hostedStats.frameMs.length > 20000) hostedStats.frameMs.splice(0, 10000)
   if (hostedStats.presentMs.length > 20000) hostedStats.presentMs.splice(0, 10000)
   if (hostedStats.framesPerCallback.length > 20000) hostedStats.framesPerCallback.splice(0, 10000)
@@ -519,17 +519,17 @@ const todayButton = document.getElementById('today-go') as HTMLButtonElement
 function showCoreChoice(): void {
   const core = selectedCore()
   biosLabel.style.display = core.bios ? '' : 'none'
-  biosLabel.firstChild!.textContent = `${core.biosHint ?? 'BIOS (opcional)'} `
+  biosLabel.firstChild!.textContent = `${core.biosHint ?? 'BIOS (optional)'} `
   todayButton.disabled = !core.today
-  todayButton.title = core.today ? '' : 'a página não tem o pacote de hoje deste core: compare com o app'
+  todayButton.title = core.today ? '' : "this page does not carry today's package of this core: compare in the application"
   gameInput.accept = [...core.extensions.map((extension) => `.${extension}`), ...(core.bios ? [] : ['.zip'])].join(',')
 }
 coreSelect.addEventListener('change', () => {
   chosen = null
   gameInput.value = ''
   chosenLabel.textContent = selectedCore().id === 'fceumm'
-    ? 'nenhum jogo escolhido: roda o programa de teste do NES'
-    : 'escolha um jogo'
+    ? 'no game chosen: runs the NES test program'
+    : 'choose a game'
   showCoreChoice()
 })
 showCoreChoice()
@@ -537,16 +537,16 @@ showCoreChoice()
 gameInput.addEventListener('change', () => {
   const files = [...(gameInput.files ?? [])]
   if (files.length === 0) return
-  chosenLabel.textContent = 'lendo…'
+  chosenLabel.textContent = 'reading…'
   readChosen(files, selectedCore())
     .then((game) => {
       chosen = game
       const beside = Object.keys(game.siblings).length
-      chosenLabel.textContent = `${game.name} (${megabytes(game.bytes.length)})${beside ? `, com ${beside} arquivo(s) ao lado` : ''}`
+      chosenLabel.textContent = `${game.name} (${megabytes(game.bytes.length)})${beside ? `, with ${beside} file(s) beside it` : ''}`
     })
     .catch((e: unknown) => {
       chosen = null
-      chosenLabel.textContent = 'não deu para ler'
+      chosenLabel.textContent = 'could not be read'
       report(e)
     })
 })
@@ -555,13 +555,13 @@ biosInput.addEventListener('change', () => {
   Promise.all([...(biosInput.files ?? [])].map(async (file) => [file.name, new Uint8Array(await file.arrayBuffer())] as const))
     .then((entries) => {
       biosFiles = Object.fromEntries(entries)
-      log(`BIOS: ${Object.keys(biosFiles).join(', ') || 'nenhuma'}`)
+      log(`BIOS: ${Object.keys(biosFiles).join(', ') || 'none'}`)
     })
     .catch(report)
 })
 
 const shaderSelect = document.getElementById('shader') as HTMLSelectElement
-shaderSelect.append(new Option('nenhum', ''))
+shaderSelect.append(new Option('none', ''))
 for (const key of Object.keys(SHADER_DEFS)) shaderSelect.append(new Option(key, key))
 shaderSelect.addEventListener('change', () => {
   webgl.setShader(shaderSelect.value ? SHADER_DEFS[shaderSelect.value as keyof typeof SHADER_DEFS] : null)
@@ -572,7 +572,7 @@ muteBox.addEventListener('change', () => { if (audioReady) audio.setMuted(muteBo
 
 document.getElementById('hosted-go')!.addEventListener('click', () => {
   const core = selectedCore()
-  if (core.id !== 'fceumm' && !chosen) { log('escolha um jogo primeiro'); return }
+  if (core.id !== 'fceumm' && !chosen) { log('choose a game first'); return }
   hostedBoot({ coreId: core.id, game: copyOfChosen(), bios: biosFiles })
     .then(() => hostedStart(true))
     .then(() => { if (audioReady) audio.setMuted(muteBox.checked) })
@@ -585,7 +585,7 @@ document.getElementById('state-load')!.addEventListener('click', loadStateNow)
 document.getElementById('fullscreen')!.addEventListener('click', () => { void hostedBox.requestFullscreen() })
 todayButton.addEventListener('click', () => {
   const core = selectedCore()
-  if (core.id !== 'fceumm' && !chosen) { log('escolha um jogo primeiro'); return }
+  if (core.id !== 'fceumm' && !chosen) { log('choose a game first'); return }
   todayBoot({ coreId: core.id, game: copyOfChosen() })
     .then(() => today!.start())
     .catch(report)
@@ -639,4 +639,4 @@ const lab = {
   cores: () => CORES.map((core) => core.id),
 }
 ;(window as unknown as { __lab: typeof lab }).__lab = lab
-log('laboratório pronto')
+log('lab ready')

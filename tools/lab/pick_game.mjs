@@ -20,7 +20,7 @@ await page.waitForFunction(() => !!window.__lab)
 await page.selectOption('#core', coreId)
 const started = Date.now()
 await page.setInputFiles('#game', game)
-await page.waitForFunction(() => !/lendo|nenhum jogo|escolha um jogo/.test(document.getElementById('chosen').textContent), null, { timeout: 180000 })
+await page.waitForFunction(() => !/reading|no game chosen|choose a game/.test(document.getElementById('chosen').textContent), null, { timeout: 180000 })
 const chosen = await page.textContent('#chosen')
 const readMs = Date.now() - started
 if (biosFiles.length) {
@@ -28,7 +28,7 @@ if (biosFiles.length) {
   await page.waitForTimeout(1500)
 }
 await page.click('#hosted-go')
-await page.waitForFunction(() => /quadros\/s/.test(document.getElementById('stats').textContent), null, { timeout: 180000 })
+await page.waitForFunction(() => /frames\/s/.test(document.getElementById('stats').textContent), null, { timeout: 180000 })
 if (flags.includes('--today')) await page.click('#today-go')
 await page.waitForTimeout(Number(seconds) * 1000)
 const stats = await page.textContent('#stats')
