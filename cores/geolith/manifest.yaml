@@ -1,0 +1,25 @@
+# Neo Geo. Built from the original project, with our patches on top.
+id: geolith
+systems: [neogeo, neogeocd]
+
+upstream:
+  repository: libretro/geolith-libretro
+  commit: b165a0dfbfcb3b048f6da3f61cbeab2cc57f9a43
+
+patches:
+  - patches/geolith/0001-keep-in-the-state-what-a-rollback-needs.patch
+  - patches/geolith/0002-do-not-draw-a-frame-nobody-will-look-at.patch
+
+build:
+  kind: hosted
+  directory: libretro           # where the project keeps its libretro makefile
+  arguments: [platform=emscripten, STATIC_LINKING=0, CC=emcc]
+  library: libgeolith_libretro.a
+  link: [-sUSE_ZLIB=1]
+
+license:
+  spdx: BSD-3-Clause AND MIT
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}

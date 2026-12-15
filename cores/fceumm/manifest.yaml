@@ -1,0 +1,28 @@
+# NES. Built from the original project, with our patches on top.
+id: fceumm
+systems: [nes]
+
+upstream:
+  repository: libretro/libretro-fceumm
+  commit: fb919fb6fa881aaa6279b765d480220579e5c606
+
+# Ours, applied in order. Each file says what it changes and why.
+patches:
+  - patches/fceumm/0001-save-the-sound-state-a-rollback-needs.patch
+
+build:
+  kind: hosted                  # the core linked with our host, no RetroArch
+  makefile: Makefile.libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libfceumm_libretro.a
+  link: [-sUSE_ZLIB=1]
+
+license:
+  spdx: GPL-2.0-or-later
+
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_nes_testrom.py
+  name: rl-test.nes
+  late_port: 0                  # the test program reads the first controller only

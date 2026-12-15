@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Build one core from its manifest, with one command.
+
+Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
+
+  1. fetch the source archive of the commit the manifest names from the
+     original project (kept in a local cache, checked against the SHA-256
+     the manifest records), and the archive of each submodule it lists;
+  2. unpack them and apply our patches, in order;
+  3. compile the core as a library with the makefile the project ships,
+     gathering the objects where the makefile would link;
+  4. link the library with the host into one module;
+  5. list what the module imports and compare with the manifest;
+  6. run the checks, with the game the manifest names when it names one
+     that is free to run (a file, or a script of ours that writes one);
+  7. write the artifact: the module, a report, the patches applied and the
+     source archives it was built from.
+
+usage: build_core.py <core id> [--work <dir>] [--host <libretrolab dir>]
+                     [--jobs N] [--record] [--keep-tree]
+
+Run it where the Emscripten tools are on the path (emsdk_env.sh).
+
+--work is where archives, trees and artifacts go (default: ~/cores/work).
+
+The manifest says what to build; cores/<id>/lock.json says what a build of
+it must find: the SHA-256 of each source archive, the toolchain, and the
+list of what the module imports. A build that finds something else stops.
+--record writes the lock from this build, for a first build or after a
+change that was meant.
+
+The compile step runs the core's own makefile and scripts: it is given no
+credential and nothing of this repository but the script that gathers the
+objects.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def run(command, **options):
+    """Run a command; stop the build with its output when it fails."""
+    result = subprocess.run(command, capture_output=True, text=True, **options)
+    if result.returncode != 0:
+        sys.stderr.write(result.stdout[-4000:])
+        sys.stderr.write(result.stderr[-4000:])
+        raise SystemExit('failed: %s' % ' '.join(str(part) for part in command))
+    return result.stdout
+
+
+def fetch_archive(repository, commit, cache):
+    """The archive of one commit, as the hosting service makes it."""
+    os.makedirs(cache, exist_ok=True)
+    target = os.path.join(cache, '%s-%s.tar.gz' % (repository.replace('/', '__'), commit[:12]))
+    if not os.path.exists(target):
+        with open(target + '.part', 'wb') as handle:
+            result = subprocess.run(['gh', 'api', 'repos/%s/tarball/%s' % (repository, commit)], stdout=handle)
+        if result.returncode != 0:
+            os.remove(target + '.part')
+            raise SystemExit('could not fetch %s at %s' % (repository, commit))
+        os.replace(target + '.part', target)
+    return target
+
+
+def unpack(archive, into):
+    """Unpack an archive without its top directory; refuse a path that leaves it."""
+    os.makedirs(into, exist_ok=True)
+    root = os.path.realpath(into)
+    with tarfile.open(archive) as bundle:
+        for member in bundle:
+            parts = member.name.split('/', 1)
+            if len(parts) < 2 or not parts[1]:
+                continue
+            member.name = parts[1]
+            destination = os.path.realpath(os.path.join(root, member.name))
+            if destination != root and not destination.startswith(root + os.sep):
+                raise SystemExit('the archive %s holds a path outside itself: %s' % (archive, member.name))
+            if member.issym() or member.islnk():
+                link = os.path.realpath(os.path.join(os.path.dirname(destination), member.linkname))
+                if not link.startswith(root + os.sep):
+                    continue
+            bundle.extract(member, root)
+
+
+class Lock:
+    """What a build of this manifest must find, kept beside it."""
+
+    def __init__(self, path, record):
+        self.path = path
+        self.record = record
+        self.found = {}
+        self.expected = {}
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as handle:
+                self.expected = json.load(handle)
+
+    def check(self, key, measured, what):
+        self.found[key] = measured
+        if self.record:
+            return
+        if key not in self.expected:
+            raise SystemExit('the lock records no %s: run once with --record and review the lock' % what)
+        if self.expected[key] != measured:
+            raise SystemExit('%s differs: the lock records %s and this build found %s' % (
+                what, json.dumps(self.expected[key])[:200], json.dumps(measured)[:200]))
+
+    def save(self):
+        if not self.record:
+            return False
+        with open(self.path, 'w', encoding='utf-8') as handle:
+            json.dump(self.found, handle, indent=2, sort_keys=True)
+            handle.write('\n')
+        return True
+
+
+def imports_of(wasm):
+    script = (
+        "const fs=require('fs');const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));"
+        "console.log(JSON.stringify(WebAssembly.Module.imports(m).map(i=>i.module+'.'+i.name).sort()))"
+    )
+    return json.loads(run(['node', '-e', script, wasm]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Build one core from its manifest.')
+    parser.add_argument('core')
+    parser.add_argument('--work', default=os.path.expanduser('~/cores/work'))
+    parser.add_argument('--host', default=os.path.join(os.path.dirname(REPO), 'libretrolab'))
+    parser.add_argument('--jobs', type=int, default=8)
+    parser.add_argument('--record', action='store_true')
+    parser.add_argument('--keep-tree', action='store_true')
+    arguments = parser.parse_args()
+
+    manifest_path = os.path.join(REPO, 'cores', arguments.core, 'manifest.yaml')
+    with open(manifest_path, encoding='utf-8') as handle:
+        manifest = yaml.safe_load(handle)
+    if manifest.get('id') != arguments.core:
+        raise SystemExit('the manifest in cores/%s names another core: %s' % (arguments.core, manifest.get('id')))
+    upstream = manifest['upstream']
+    build = manifest['build']
+    patches = manifest.get('patches') or []
+    lock = Lock(os.path.join(REPO, 'cores', arguments.core, 'lock.json'), arguments.record)
+    started = time.time()
+
+    # ---- 1. the source ------------------------------------------------------
+    cache = os.path.join(arguments.work, 'dl')
+    commit = upstream['commit']
+    archive = fetch_archive(upstream['repository'], commit, cache)
+    lock.check('source', sha256_of(archive), 'SHA-256 of the source archive')
+    sources = [archive]
+    submodule_archives = []
+    for submodule in upstream.get('submodules') or []:
+        sub_archive = fetch_archive(submodule['repository'], submodule['commit'], cache)
+        lock.check('source:%s' % submodule['path'], sha256_of(sub_archive),
+                   'SHA-256 of the archive of %s' % submodule['path'])
+        submodule_archives.append((submodule['path'], sub_archive))
+        sources.append(sub_archive)
+
+    # ---- 2. the tree, with our patches --------------------------------------
+    os.makedirs(os.path.join(arguments.work, 'build'), exist_ok=True)
+    tree = tempfile.mkdtemp(prefix='%s-%s-' % (arguments.core, commit[:7]), dir=os.path.join(arguments.work, 'build'))
+    unpack(archive, tree)
+    for path, sub_archive in submodule_archives:
+        unpack(sub_archive, os.path.join(tree, path))
+    applied = []
+    for patch in patches:
+        patch_path = os.path.join(REPO, patch)
+        with open(patch_path, 'rb') as handle:
+            run(['patch', '-p1', '--no-backup-if-mismatch'], cwd=tree, stdin=handle)
+        applied.append({'file': patch, 'sha256': sha256_of(patch_path)})
+
+    # ---- 3. the core, as a library ------------------------------------------
+    gather = os.path.join(HERE, 'gather_objects.sh')
+    directory = os.path.join(tree, build.get('directory', '.'))
+    command = ['emmake', 'make']
+    if build.get('makefile'):
+        command += ['-f', build['makefile']]
+    command += list(build.get('arguments') or [])
+    command += [
+        'GIT_VERSION=" %s"' % commit[:7],
+        'LD=%s' % gather,
+        'CC_LINK=%s' % gather,
+        'TARGET=%s' % build['library'],
+        '-j%d' % arguments.jobs,
+    ]
+    compile_started = time.time()
+    run(command, cwd=directory)
+    compile_seconds = time.time() - compile_started
+    library = os.path.join(directory, build['library'])
+    if not os.path.exists(library):
+        raise SystemExit('the makefile left no %s' % build['library'])
+
+    # ---- 4. the module ------------------------------------------------------
+    toolchain = run(['emcc', '--version']).splitlines()[0]
+    lock.check('toolchain', toolchain, 'toolchain')
+    host_commit = run(['git', 'rev-parse', 'HEAD'], cwd=arguments.host).strip()
+    host_dirty = bool(run(['git', 'status', '--porcelain', 'host'], cwd=arguments.host).strip())
+    header_sha = sha256_of(os.path.join(arguments.host, 'host', 'include', 'libretro.h'))
+    identity = hashlib.sha256(json.dumps([
+        commit, [entry['sha256'] for entry in applied], host_commit, header_sha, toolchain,
+        build.get('arguments'), build.get('link'),
+    ]).encode()).hexdigest()[:10]
+    build_id = '%s-p%d-%s' % (commit[:7], len(applied), identity)
+    out = os.path.join(arguments.work, 'out', arguments.core, build_id)
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    module = os.path.join(out, '%s_rl.mjs' % arguments.core)
+    link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
+    run([os.path.join(HERE, 'link_module.sh'), library, module] + list(build.get('link') or []), env=link_environment)
+    wasm = module[:-4] + '.wasm'
+
+    # ---- 5. what the module imports -----------------------------------------
+    imports = imports_of(wasm)
+    lock.check('imports', imports, 'list of what the module imports')
+
+    # ---- 6. the checks ------------------------------------------------------
+    checks = []
+    test = manifest.get('test') or {}
+    game_path = None
+    if test.get('generator'):
+        # A game of our own, written by a script in the host's repository.
+        game_path = os.path.join(out, test['name'])
+        run([sys.executable, os.path.join(arguments.host, test['generator']), game_path])
+    elif test.get('game'):
+        game_path = os.path.join(arguments.host, test['game'])
+    if game_path:
+        headless = subprocess.run(
+            ['node', os.path.join(arguments.host, 'tests', 'headless.mjs'), module, game_path,
+             '--frames', str(test.get('frames', 600)), '--short-lived-states',
+             '--json', os.path.join(out, 'headless.json')],
+            capture_output=True, text=True)
+        lines = [line.strip() for line in headless.stdout.splitlines() if line.strip().startswith(('ok', 'FAIL'))]
+        checks.append({'name': 'headless', 'passed': headless.returncode == 0 and not any(line.startswith('FAIL') for line in lines), 'lines': lines})
+        wrapper = subprocess.run(
+            ['node', '--test', os.path.join(arguments.host, 'tests', 'hosted-core.test.mjs')],
+            capture_output=True, text=True, env=dict(os.environ, RL_MODULE=module, RL_GAME=game_path))
+        summary = [line[2:] for line in wrapper.stdout.splitlines() if line.startswith(('# pass', '# fail', '# skipped'))]
+        checks.append({'name': 'wrapper', 'passed': wrapper.returncode == 0, 'lines': summary})
+        determinism = subprocess.run(
+            ['node', os.path.join(arguments.host, 'tests', 'determinism.mjs'), module, game_path,
+             '--frames', str(test.get('determinism_frames', 3000)), '--seeds', '1,2',
+             '--late-port', str(test.get('late_port', 1)), '--json', os.path.join(out, 'determinism.json')],
+            capture_output=True, text=True)
+        lines = [line.strip() for line in determinism.stdout.splitlines() if line.strip().startswith(('ok', 'FAIL', 'costs', 'start', 'reset'))]
+        checks.append({'name': 'determinism', 'passed': determinism.returncode == 0, 'lines': lines})
+    else:
+        checks.append({'name': 'none', 'passed': None, 'lines': ['the manifest names no game free to run: only the build was checked']})
+
+    # ---- 7. the artifact ----------------------------------------------------
+    os.makedirs(os.path.join(out, 'source'))
+    for source in sources:
+        shutil.copy2(source, os.path.join(out, 'source', os.path.basename(source)))
+    for entry in applied:
+        shutil.copy2(os.path.join(REPO, entry['file']), os.path.join(out, 'source', os.path.basename(entry['file'])))
+    tree_bytes = int(run(['du', '-sb', tree]).split()[0])
+    report = {
+        'id': arguments.core,
+        'build_id': build_id,
+        'upstream': {'repository': upstream['repository'], 'commit': commit, 'submodules': upstream.get('submodules') or []},
+        'lock': lock.found,
+        'patches': applied,
+        'host': {'commit': host_commit, 'uncommitted_changes': host_dirty, 'libretro_h_sha256': header_sha},
+        'toolchain': toolchain,
+        'arguments': build.get('arguments') or [],
+        'link': build.get('link') or [],
+        'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
+        'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},
+        'imports': imports,
+        'license': manifest.get('license'),
+        'checks': checks,
+        'cost': {'compile_seconds': round(compile_seconds, 1), 'total_seconds': round(time.time() - started, 1),
+                 'tree_bytes': tree_bytes},
+    }
+    with open(os.path.join(out, 'report.json'), 'w', encoding='utf-8') as handle:
+        json.dump(report, handle, indent=2)
+        handle.write('\n')
+
+    if lock.save():
+        print('lock written: cores/%s/lock.json' % arguments.core)
+
+    if not arguments.keep_tree:
+        shutil.rmtree(tree)
+
+    failed = [check['name'] for check in checks if check['passed'] is False]
+    print('%s %s: wasm %d bytes, %d imports, compiled in %.0f s, %s' % (
+        arguments.core, build_id, report['wasm']['bytes'], len(imports), compile_seconds,
+        'checks failed: %s' % ', '.join(failed) if failed else 'checks: %s' % ', '.join(
+            '%s %s' % (check['name'], 'passed' if check['passed'] else 'not run') for check in checks)))
+    print(out)
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
