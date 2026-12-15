@@ -1,0 +1,64 @@
+Save the sound state a rollback needs, and keep a board's saved clock on load
+
+Found by the determinism test (libretrolab, tests/determinism.mjs): one
+instance plays a match straight through, another plays it the way rollback
+does (a wrong guess of one player's input, the state of the first wrong
+frame loaded back, the frames run again), and the two must reach the same
+state and give the same pictures and samples. Against commit d9d7e14 three
+of five games failed; with this patch the five pass, three matches of 6 000
+frames each.
+
+1. The sample channel's buffered byte (DMCDMABuf) was not in the saved
+   state, though the flag that says the buffer is full (DMCHaveDMA) was.
+   After a load the channel shifted out a byte of another timeline and its
+   output level drifted for good. Super Mario Bros. 3: sound and state
+   differ.
+2. The envelope units' start flags (reloaddec) and the sweep units' reload
+   flags (sweepReload) were not saved. A note started on a frame that is
+   run again restarted its envelope at another time. Dragon Quest: sound
+   and state differ.
+3. MMC1 zeroed its saved write timestamp (lreset) on load, with a comment
+   that the CPU's time base is not saved. It is (TSBS), so the timestamp a
+   state carries is still right after a load; zeroing it made a state
+   saved after a load differ from one saved without it, with no difference
+   on the screen or in the sound. Final Fantasy: state bytes differ.
+
+The state format is a list of named chunks: a loader skips a chunk it does
+not know and leaves alone a variable whose chunk is missing, so states
+written before this patch still load, and states written after it load in
+a build without it.
+
+The same lines are in libretro/libretro-fceumm at fb919fb6fa (22 Nov 2026).
+
+--- a/src/sound.c
++++ b/src/sound.c
+@@ -1174,7 +1174,11 @@
+ 	{ &lengthcount[1], 4 | FCEUSTATE_RLSB, "LEN1" },
+ 	{ &lengthcount[2], 4 | FCEUSTATE_RLSB, "LEN2" },
+ 	{ &lengthcount[3], 4 | FCEUSTATE_RLSB, "LEN3" },
++	{ &EnvUnits[0].reloaddec, sizeof(EnvUnits[0].reloaddec) | FCEUSTATE_RLSB, "E0RD" },
++	{ &EnvUnits[1].reloaddec, sizeof(EnvUnits[1].reloaddec) | FCEUSTATE_RLSB, "E1RD" },
++	{ &EnvUnits[2].reloaddec, sizeof(EnvUnits[2].reloaddec) | FCEUSTATE_RLSB, "E2RD" },
+ 	{ sweepon, 2, "SWEE" },
++	{ sweepReload, 2, "SWRL" },
+ 	{ &curfreq[0], 4 | FCEUSTATE_RLSB, "CRF1" },
+ 	{ &curfreq[1], 4 | FCEUSTATE_RLSB, "CRF2" },
+ 	{ SweepCount, 2, "SWCT" },
+@@ -1188,6 +1192,7 @@
+ 	{ &DMCShift, 1, "5SHF" },
+ 
+ 	{ &DMCHaveDMA, 1, "5VDM" },
++	{ &DMCDMABuf, 1, "5DMB" },
+ 	{ &DMCHaveSample, 1, "5VSP" },
+ 
+ 	{ &DMCSizeLatch, 1, "5SZL" },
+--- a/src/boards/mmc1.c
++++ b/src/boards/mmc1.c
+@@ -181,7 +181,6 @@
+ 	MMC1MIRROR();
+ 	MMC1CHR();
+ 	MMC1PRG();
+-	lreset = 0;			/* timestamp(base) is not stored in save states. */
+ }
+ 
+ static void MMC1CMReset(void) {
