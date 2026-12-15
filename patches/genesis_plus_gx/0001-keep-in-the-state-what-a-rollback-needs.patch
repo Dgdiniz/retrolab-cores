@@ -12,6 +12,11 @@ matches of 6 000 frames each, about 330 rollbacks a match:
   with this patch               30 of 30, with the frames that are run
                                 again drawn (see the note at the end)
 
+The patch applies as it is to the libretro repository's newest commit
+(51348f6, 25 Nov 2026), where 29 of the 30 matches pass: in one, a single
+byte of the state (the sprite collision bit, below) differs at one point,
+with no difference in the picture or the sound. Not looked into.
+
 What the state left out, and is kept here:
 
 1. The 68000 bus refresh counters (m68k.refresh_cycles, s68k's). A load
