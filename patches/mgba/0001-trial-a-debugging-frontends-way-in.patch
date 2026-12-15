@@ -1,0 +1,177 @@
+A debugging frontend's way in: registers, memory, single steps, a run to an address
+
+A trial, against the commit of the package in use today (1d9dbb1, the
+libretro port with its own makefile). It adds, at the end of the libretro
+port, functions a debugging frontend calls: list and read the registers,
+list the memory blocks and read a byte as the bus maps it, run one
+instruction, and run until an address, the end of the frame or a budget of
+instructions, whichever comes first. Every one returns at once: the page
+never waits on the core.
+
+They use only what the core interface always has (step, listRegisters,
+readRegister, rawRead8, listMemoryBlocks, getMemoryBlock, frameCounter);
+the debugger sources, which the libretro build leaves out, are not needed.
+
+Measured by tools/lab/mgba/debug_trial.mjs, with two games: a run to an
+address stops there having run what single steps run; the ordinary frame
+call, made in the middle of a frame, finishes that frame and no more; a
+machine that was stepped is the same machine as one that was not, at 400
+frame ends; a state taken in the middle of a frame loads in the middle of
+that frame and goes on the same. Running a frame one instruction at a time
+inside the module costs 0.81 ms against 0.76 ms for the ordinary call
+(about 40 ns an instruction).
+
+Two things a frontend has to know. A processor waiting for an interrupt
+runs no instruction, so one step then passes the time until it wakes, which
+can reach the end of the frame. And the libretro port hands the buttons to
+the machine at the start of a frame call: instructions run by hand before
+the call still see the previous buttons.
+
+The names (rl_dbg_*) and the shape are the trial's, not an interface.
+
+--- a/src/platform/libretro/libretro.c
++++ b/src/platform/libretro/libretro.c
+@@ -2596,3 +2596,143 @@
+ 	UNUSED(source);
+ 	return gyroZ;
+ }
++
++/* ---- a debugging frontend's way in ---------------------------------------
++ *
++ * Registers, memory and single steps, through what the core interface
++ * already has; nothing here needs the debugger sources. Every function
++ * returns at once: one that runs instructions takes a budget and says how
++ * many it ran, so the frontend never waits on a stop that does not come.
++ */
++#ifdef __EMSCRIPTEN__
++#include <emscripten/emscripten.h>
++#define RL_DBG EMSCRIPTEN_KEEPALIVE
++#else
++#define RL_DBG
++#endif
++
++static const struct mCoreRegisterInfo* rlDbgRegisters;
++static size_t rlDbgRegisterCount;
++
++static void rlDbgListRegisters(void) {
++	if (!rlDbgRegisters && core) {
++		rlDbgRegisterCount = core->listRegisters(core, &rlDbgRegisters);
++	}
++}
++
++RL_DBG unsigned rl_dbg_register_count(void) {
++	rlDbgListRegisters();
++	return (unsigned) rlDbgRegisterCount;
++}
++
++RL_DBG const char* rl_dbg_register_name(unsigned index) {
++	rlDbgListRegisters();
++	return index < rlDbgRegisterCount ? rlDbgRegisters[index].name : NULL;
++}
++
++/* Bytes. */
++RL_DBG unsigned rl_dbg_register_width(unsigned index) {
++	rlDbgListRegisters();
++	return index < rlDbgRegisterCount ? rlDbgRegisters[index].width : 0;
++}
++
++/* 1 and the value in *out, or 0 when there is no such register. */
++RL_DBG int rl_dbg_register_read(unsigned index, uint32_t* out) {
++	uint32_t value = 0;
++	rlDbgListRegisters();
++	if (index >= rlDbgRegisterCount || !core->readRegister(core, rlDbgRegisters[index].name, &value)) {
++		return 0;
++	}
++	*out = value;
++	return 1;
++}
++
++RL_DBG int rl_dbg_register_write(unsigned index, uint32_t value) {
++	rlDbgListRegisters();
++	if (index >= rlDbgRegisterCount) {
++		return 0;
++	}
++	return core->writeRegister(core, rlDbgRegisters[index].name, &value) ? 1 : 0;
++}
++
++/* The address of the instruction about to run. */
++RL_DBG uint32_t rl_dbg_pc(void) {
++	uint32_t pc = 0;
++	uint32_t cpsr = 0;
++	core->readRegister(core, "pc", &pc);
++	core->readRegister(core, "cpsr", &cpsr);
++	/* The register runs ahead of the instruction by the pipeline: two
++	 * instructions, of 2 bytes in Thumb state (bit 5 of the status
++	 * register) and of 4 in ARM state. */
++	return pc - ((cpsr & 0x20) ? 4 : 8);
++}
++
++/* A byte as the processor's bus maps it, read with no side effect. */
++RL_DBG uint32_t rl_dbg_read8(uint32_t address) {
++	return core->rawRead8(core, address, -1);
++}
++
++RL_DBG unsigned rl_dbg_memory_block_count(void) {
++	const struct mCoreMemoryBlock* blocks;
++	return (unsigned) core->listMemoryBlocks(core, &blocks);
++}
++
++RL_DBG const char* rl_dbg_memory_block_name(unsigned index) {
++	const struct mCoreMemoryBlock* blocks;
++	size_t count = core->listMemoryBlocks(core, &blocks);
++	return index < count ? blocks[index].longName : NULL;
++}
++
++RL_DBG uint32_t rl_dbg_memory_block_start(unsigned index) {
++	const struct mCoreMemoryBlock* blocks;
++	size_t count = core->listMemoryBlocks(core, &blocks);
++	return index < count ? blocks[index].start : 0;
++}
++
++RL_DBG uint32_t rl_dbg_memory_block_size(unsigned index) {
++	const struct mCoreMemoryBlock* blocks;
++	size_t count = core->listMemoryBlocks(core, &blocks);
++	return index < count ? blocks[index].size : 0;
++}
++
++/* Where the block's bytes are, in the module's memory, or NULL. */
++RL_DBG void* rl_dbg_memory_block_data(unsigned index) {
++	const struct mCoreMemoryBlock* blocks;
++	size_t count = core->listMemoryBlocks(core, &blocks);
++	size_t size = 0;
++	return index < count ? core->getMemoryBlock(core, blocks[index].id, &size) : NULL;
++}
++
++/* Frames finished since the game started. */
++RL_DBG uint32_t rl_dbg_frame_counter(void) {
++	return core->frameCounter(core);
++}
++
++/* Runs one instruction. */
++RL_DBG void rl_dbg_step(void) {
++	core->step(core);
++}
++
++/* Runs instructions until the next one is at `address`, the frame ends, or
++ * `budget` instructions ran. Returns how many ran; *reason says why it
++ * stopped: 1 the address, 2 the end of the frame, 3 the budget. The first
++ * instruction always runs, so a stop at `address` can be left by calling
++ * again. */
++RL_DBG uint32_t rl_dbg_run_until(uint32_t address, uint32_t budget, int stopAtFrameEnd, int* reason) {
++	uint32_t ran = 0;
++	uint32_t frame = core->frameCounter(core);
++	*reason = 3;
++	while (ran < budget) {
++		core->step(core);
++		ran++;
++		if (stopAtFrameEnd && core->frameCounter(core) != frame) {
++			*reason = 2;
++			break;
++		}
++		if (rl_dbg_pc() == address) {
++			*reason = 1;
++			break;
++		}
++	}
++	return ran;
++}
