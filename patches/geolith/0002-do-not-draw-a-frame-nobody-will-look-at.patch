@@ -1,0 +1,67 @@
+Do not draw a frame the frontend will not look at
+
+A frontend that runs a frame again (rollback, run-ahead) says through
+RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE that the picture is not wanted.
+The frame is then emulated in full and not drawn: the switch that already
+skipped drawing while a CD loads now serves cartridges too, and the
+frontend is handed no picture, so it keeps the one it has.
+
+Measured on The King of Fighters '97, hosted by libretrolab's rl_host,
+with patch 0001 applied: a frame run again takes 1.4 ms where it took 2.7,
+and a rollback of seven frames 10.6 ms where it took 19.8. The determinism
+test passes as before, on the same thirteen games, three matches each:
+drawing moves nothing in the machine.
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -1173,8 +1173,19 @@
+     }
+     geo_cd_clear_sector_decoded();
+ 
++    /* A frame the frontend will not look at (run-ahead, a rollback's frames
++       run again) is emulated in full and not drawn: bit 0 says whether the
++       picture is wanted
++    */
++    int av_enable = 3;
++    if (!environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &av_enable))
++        av_enable = 3;
++    bool draw = (av_enable & 1) != 0;
++
+     // Display frame
++    geo_lspc_set_skip_render(!draw);
+     geo_exec();
++    geo_lspc_set_skip_render(0);
+ 
+     bool update = false;
+     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &update) && update) {
+@@ -1182,7 +1193,9 @@
+         geo_geom_refresh();
+     }
+ 
+-    video_cb(vbuf + (LSPC_WIDTH * (video_crop_t + 16)) + video_crop_l,
++    // No picture was drawn: the frontend keeps the one it has
++    video_cb(draw ?
++        vbuf + (LSPC_WIDTH * (video_crop_t + 16)) + video_crop_l : NULL,
+         video_width_visible,
+         video_height_visible,
+         LSPC_WIDTH << 2);
+--- a/src/geo_lspc.c
++++ b/src/geo_lspc.c
+@@ -48,7 +48,7 @@
+ 
+ // Hacks
+ static unsigned sprlimit = 96; // Sprites-per-line limit
+-static unsigned skip_render; // Skip rendering during CD loading fast-forward
++static unsigned skip_render; // Skip rendering: CD loading fast-forward, unwanted frames
+ 
+ // Line buffering
+ static unsigned linebuf[2][LSPC_WIDTH]; // Line buffers for sprite pixels
+@@ -975,7 +975,7 @@
+ }
+ 
+ static void geo_lspc_scanline(void) {
+-    if (ngsys.cdmode && (!reg_envideo || skip_render))
++    if (skip_render || (ngsys.cdmode && !reg_envideo))
+         return;
+ 
+     if (lspc.scanline >= LSPC_LINE_BORDER_TOP &&
