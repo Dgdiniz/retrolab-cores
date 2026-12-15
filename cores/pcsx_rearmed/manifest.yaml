@@ -1,0 +1,26 @@
+# PlayStation. Built from the libretro project's repository, with our patches
+# on top. The interpreter only: the recompiler writes machine code as it
+# runs, which a WebAssembly module cannot do.
+id: pcsx_rearmed
+systems: [psx]
+
+upstream:
+  repository: libretro/pcsx_rearmed
+  commit: 588e1338f85a5867e46245f861e3d5958e7a4592
+
+patches:
+  - patches/pcsx_rearmed/0001-keep-in-the-state-what-a-rollback-needs.patch
+
+build:
+  kind: hosted
+  makefile: Makefile.libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libpcsx_rearmed_libretro.a
+  link: [-sUSE_ZLIB=1]
+
+license:
+  spdx: GPL-2.0-or-later
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}

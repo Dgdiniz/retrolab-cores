@@ -44,7 +44,9 @@ says otherwise: the module (`.mjs` and `.wasm`), `report.json`, and
 `source/` with the source archives and the patches applied. The build id is
 the commit, the number of patches, and a summary of everything that went
 in: the commit, the patches, the host, the libretro header, the toolchain
-and the arguments.
+and the arguments. A build of the same manifest gives the same bytes
+whenever it is made: a core that writes the time it was compiled into
+itself is given the time of its commit instead.
 
 The first build of a manifest, and a build after a change that was meant,
 write the lock:

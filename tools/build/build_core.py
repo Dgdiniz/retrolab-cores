@@ -83,6 +83,16 @@ def fetch_archive(repository, commit, cache):
     return target
 
 
+def commit_time_of(archive):
+    """The time of the commit an archive was made from: the hosting service
+    gives every file in the archive that time."""
+    with tarfile.open(archive) as bundle:
+        for member in bundle:
+            if member.isfile():
+                return int(member.mtime)
+    return 0
+
+
 def unpack(archive, into):
     """Unpack an archive without its top directory; refuse a path that leaves it."""
     os.makedirs(into, exist_ok=True)
@@ -194,6 +204,11 @@ def main():
     gather = os.path.join(HERE, 'gather_objects.sh')
     directory = os.path.join(tree, build.get('directory', '.'))
     system = build.get('system', 'make')
+    # A core may write the time it was compiled into itself (__DATE__,
+    # __TIME__). The compiler is told the time of the commit instead, so the
+    # same source gives the same bytes whenever it is built.
+    source_time = commit_time_of(archive)
+    compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
     compile_started = time.time()
     if system == 'make':
         command = ['emmake', 'make']
@@ -207,14 +222,15 @@ def main():
             'TARGET=%s' % build['library'],
             '-j%d' % arguments.jobs,
         ]
-        run(command, cwd=directory)
+        run(command, cwd=directory, env=compile_environment)
         library = os.path.join(directory, build['library'])
     elif system == 'cmake':
         # Out of the source tree, so the project's files stay as unpacked.
         objects = os.path.join(tree, '_rl_build')
         run(['emcmake', 'cmake', '-S', directory, '-B', objects, '-DCMAKE_BUILD_TYPE=Release']
-            + list(build.get('arguments') or []))
-        run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)])
+            + list(build.get('arguments') or []), env=compile_environment)
+        run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)],
+            env=compile_environment)
         library = os.path.join(objects, build['library'])
     else:
         raise SystemExit('the manifest names a build system this script does not know: %s' % system)
@@ -302,6 +318,7 @@ def main():
         'host': {'commit': host_commit, 'uncommitted_changes': host_dirty, 'libretro_h_sha256': header_sha},
         'toolchain': toolchain,
         'build_system': system,
+        'source_date_epoch': source_time,
         'draw_frames_run_again': bool(manifest.get('draw_frames_run_again')),
         'arguments': build.get('arguments') or [],
         'link': build.get('link') or [],
