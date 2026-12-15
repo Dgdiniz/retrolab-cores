@@ -29,8 +29,10 @@ in.
   a match of two players through a netplay engine, a tool that says where
   two states differ after a rollback, a probe of whether a loaded state
   brings the save memory back, a tool that loads one build's state into
-  another build, a comparison of one match across JavaScript engines, and
-  the debugging trial on mGBA.
+  another build, a comparison of one match across JavaScript engines, the
+  debugging trial on mGBA, and `try_recipe.py`, a first look at a core that
+  has no manifest yet: it compiles the core from a source archive, links it
+  with the host and runs the checks, and says how far it got.
 
 ## Building a core
 
