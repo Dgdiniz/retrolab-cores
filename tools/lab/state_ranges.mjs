@@ -2,17 +2,20 @@
 // state loaded back, the frame run again) and prints the ranges of state
 // bytes that differ at the first check where they do.
 //
-// usage: RL_HOST_WEB=<folder> node state_ranges.mjs <module.mjs> <game> <seed> [--system file]... [--frames N] [--late-port P] [--every N] [--variant NAME] [--sender-keeps] [--draw-again]
+// usage: RL_HOST_WEB=<folder> node state_ranges.mjs <module.mjs> <game> <seed> [--system file]... [--frames N] [--late-port P] [--every N] [--variant NAME] [--sender-keeps] [--draw-again] [--ignore FROM..TO]...
 //
 // Variants: wrong (the default: a frame with a wrong guess, the state loaded
 // back, the frame run again), same (the frame run with the right buttons,
 // the state loaded back, the frame run again), load-only (the state taken
 // and loaded straight back before the frame).
+//
+// --ignore leaves a range of state bytes out of the comparison, to look past a
+// difference already understood at the next one.
 import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const args = process.argv.slice(2)
-const VALUED = new Set(['--system', '--frames', '--late-port', '--every', '--variant', '--dump'])
+const VALUED = new Set(['--system', '--frames', '--late-port', '--every', '--variant', '--dump', '--ignore'])
 const positional = args.filter((a, i) => !a.startsWith('--') && !VALUED.has(args[i - 1]))
 const every = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []))
 const [modulePath, gamePath, seedText] = positional
@@ -20,6 +23,8 @@ const FRAMES = Number(every('frames')[0] ?? '1300')
 const LATE = Number(every('late-port')[0] ?? '1')
 const CHECK = Number(every('every')[0] ?? '50')
 const VARIANT = every('variant')[0] ?? 'wrong'
+const IGNORED = every('ignore').map((pair) => pair.split('..').map(Number))
+const ignored = (i) => IGNORED.some(([from, to]) => i >= from && i <= to)
 const hostWeb = resolve(process.env.RL_HOST_WEB ?? '../libretrolab/host/web')
 const { HostedCore } = await import(pathToFileURL(resolve(hostWeb, 'hosted-core.mjs')).href)
 const game = readFileSync(resolve(gamePath))
@@ -60,7 +65,7 @@ for (let f = 0; f < FRAMES; f++) {
     const ranges = []
     let from = -1
     for (let i = 0; i <= sa.length; i++) {
-      const differs = i < sa.length && sa[i] !== sb[i]
+      const differs = i < sa.length && sa[i] !== sb[i] && !ignored(i)
       if (differs && from < 0) from = i
       if (!differs && from >= 0) { ranges.push([from, i - 1]); from = -1 }
     }

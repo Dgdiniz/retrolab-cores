@@ -2,16 +2,18 @@
 
 Builds emulator cores for the browser from their original projects.
 
-Each core is compiled as a library with the makefile its project ships,
-linked with a small libretro frontend (the *host*, in the `libretrolab`
-repository) into one WebAssembly module, checked, and written out with a
-report and the source it was built from. No RetroArch is linked in.
+Each core is compiled as a library with what its project ships (a makefile,
+or CMake files), linked with a small libretro frontend (the *host*, in the
+`libretrolab` repository) into one WebAssembly module, checked, and written
+out with a report and the source it was built from. No RetroArch is linked
+in.
 
 ## Layout
 
 - `cores/<id>/manifest.yaml` says what to build: the original repository
-  and commit, our patches, how the project's makefile is called, how the
-  module is linked, the licence, and a game free to run when there is one.
+  and commit, our patches, how the project's makefile or CMake files are
+  called, how the module is linked, the licence, and a game free to run when
+  there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.
@@ -24,8 +26,9 @@ report and the source it was built from. No RetroArch is linked in.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
 - `tools/lab/` is for trying a built core by hand: a local page to play on,
-  a match of two players through a netplay engine, and a tool that says
-  where two states differ after a rollback.
+  a match of two players through a netplay engine, a tool that says where
+  two states differ after a rollback, a comparison of one match across
+  JavaScript engines, and the debugging trial on mGBA.
 
 ## Building a core
 

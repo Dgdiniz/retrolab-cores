@@ -1,12 +1,12 @@
 A debugging frontend's way in: registers, memory, single steps, a run to an address
 
-A trial, against the commit of the package in use today (1d9dbb1, the
-libretro port with its own makefile). It adds, at the end of the libretro
-port, functions a debugging frontend calls: list and read the registers,
-list the memory blocks and read a byte as the bus maps it, run one
-instruction, and run until an address, the end of the frame or a budget of
-instructions, whichever comes first. Every one returns at once: the page
-never waits on the core.
+A trial, against the original project's commit bd00240 (14 Dec 2026, built
+through its CMake files). It adds, at the end of the libretro port,
+functions a debugging frontend calls: list and read the registers, list the
+memory blocks and read a byte as the bus maps it, run one instruction, and
+run until an address, the end of the frame or a budget of instructions,
+whichever comes first. Every one returns at once: the page never waits on
+the core.
 
 They use only what the core interface always has (step, listRegisters,
 readRegister, rawRead8, listMemoryBlocks, getMemoryBlock, frameCounter);
@@ -18,8 +18,15 @@ call, made in the middle of a frame, finishes that frame and no more; a
 machine that was stepped is the same machine as one that was not, at 400
 frame ends; a state taken in the middle of a frame loads in the middle of
 that frame and goes on the same. Running a frame one instruction at a time
-inside the module costs 0.81 ms against 0.76 ms for the ordinary call
-(about 40 ns an instruction).
+inside the module costs 0.85 ms against 0.39 ms for the ordinary call
+(about 42 ns an instruction).
+
+The trial was first written against the commit of the package in use today
+(another repository's copy of the project at 1d9dbb1, with a makefile of
+its own); that version is in this repository's history (e6e8f97). Between
+the two commits the core interface changed how a register is read and
+written (a 32-bit value, where it took a pointer to anything), which
+changed four calls here and nothing else.
 
 Two things a frontend has to know. A processor waiting for an interrupt
 runs no instruction, so one step then passes the time until it wakes, which
@@ -31,7 +38,7 @@ The names (rl_dbg_*) and the shape are the trial's, not an interface.
 
 --- a/src/platform/libretro/libretro.c
 +++ b/src/platform/libretro/libretro.c
-@@ -2596,3 +2596,143 @@
+@@ -1412,3 +1412,143 @@
  	UNUSED(source);
  	return gyroZ;
  }
@@ -79,7 +86,7 @@ The names (rl_dbg_*) and the shape are the trial's, not an interface.
 +RL_DBG int rl_dbg_register_read(unsigned index, uint32_t* out) {
 +	uint32_t value = 0;
 +	rlDbgListRegisters();
-+	if (index >= rlDbgRegisterCount || !core->readRegister(core, rlDbgRegisters[index].name, &value)) {
++	if (index >= rlDbgRegisterCount || !core->readRegister(core, rlDbgRegisters[index].name, (int32_t*) &value)) {
 +		return 0;
 +	}
 +	*out = value;
@@ -91,15 +98,15 @@ The names (rl_dbg_*) and the shape are the trial's, not an interface.
 +	if (index >= rlDbgRegisterCount) {
 +		return 0;
 +	}
-+	return core->writeRegister(core, rlDbgRegisters[index].name, &value) ? 1 : 0;
++	return core->writeRegister(core, rlDbgRegisters[index].name, (int32_t) value) ? 1 : 0;
 +}
 +
 +/* The address of the instruction about to run. */
 +RL_DBG uint32_t rl_dbg_pc(void) {
 +	uint32_t pc = 0;
 +	uint32_t cpsr = 0;
-+	core->readRegister(core, "pc", &pc);
-+	core->readRegister(core, "cpsr", &cpsr);
++	core->readRegister(core, "pc", (int32_t*) &pc);
++	core->readRegister(core, "cpsr", (int32_t*) &cpsr);
 +	/* The register runs ahead of the instruction by the pipeline: two
 +	 * instructions, of 2 bytes in Thumb state (bit 5 of the status
 +	 * register) and of 4 in ARM state. */

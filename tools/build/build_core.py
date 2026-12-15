@@ -7,8 +7,9 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
      original project (kept in a local cache, checked against the SHA-256
      the manifest records), and the archive of each submodule it lists;
   2. unpack them and apply our patches, in order;
-  3. compile the core as a library with the makefile the project ships,
-     gathering the objects where the makefile would link;
+  3. compile the core as a library with what the project ships: its
+     makefile, gathering the objects where the makefile would link, or its
+     CMake files, building the library target the manifest names;
   4. link the library with the host into one module;
   5. list what the module imports and compare with the manifest;
   6. run the checks, with the game the manifest names when it names one
@@ -29,9 +30,9 @@ list of what the module imports. A build that finds something else stops.
 --record writes the lock from this build, for a first build or after a
 change that was meant.
 
-The compile step runs the core's own makefile and scripts: it is given no
-credential and nothing of this repository but the script that gathers the
-objects.
+The compile step runs the core's own makefile or CMake files and scripts: it
+is given no credential and nothing of this repository but the script that
+gathers the objects.
 """
 import argparse
 import hashlib
@@ -192,23 +193,34 @@ def main():
     # ---- 3. the core, as a library ------------------------------------------
     gather = os.path.join(HERE, 'gather_objects.sh')
     directory = os.path.join(tree, build.get('directory', '.'))
-    command = ['emmake', 'make']
-    if build.get('makefile'):
-        command += ['-f', build['makefile']]
-    command += list(build.get('arguments') or [])
-    command += [
-        'GIT_VERSION=" %s"' % commit[:7],
-        'LD=%s' % gather,
-        'CC_LINK=%s' % gather,
-        'TARGET=%s' % build['library'],
-        '-j%d' % arguments.jobs,
-    ]
+    system = build.get('system', 'make')
     compile_started = time.time()
-    run(command, cwd=directory)
+    if system == 'make':
+        command = ['emmake', 'make']
+        if build.get('makefile'):
+            command += ['-f', build['makefile']]
+        command += list(build.get('arguments') or [])
+        command += [
+            'GIT_VERSION=" %s"' % commit[:7],
+            'LD=%s' % gather,
+            'CC_LINK=%s' % gather,
+            'TARGET=%s' % build['library'],
+            '-j%d' % arguments.jobs,
+        ]
+        run(command, cwd=directory)
+        library = os.path.join(directory, build['library'])
+    elif system == 'cmake':
+        # Out of the source tree, so the project's files stay as unpacked.
+        objects = os.path.join(tree, '_rl_build')
+        run(['emcmake', 'cmake', '-S', directory, '-B', objects, '-DCMAKE_BUILD_TYPE=Release']
+            + list(build.get('arguments') or []))
+        run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)])
+        library = os.path.join(objects, build['library'])
+    else:
+        raise SystemExit('the manifest names a build system this script does not know: %s' % system)
     compile_seconds = time.time() - compile_started
-    library = os.path.join(directory, build['library'])
     if not os.path.exists(library):
-        raise SystemExit('the makefile left no %s' % build['library'])
+        raise SystemExit('the build left no %s' % build['library'])
 
     # ---- 4. the module ------------------------------------------------------
     toolchain = run(['emcc', '--version']).splitlines()[0]
@@ -218,10 +230,14 @@ def main():
     host_commit = run(['git', 'log', '-1', '--format=%H', '--', 'host'], cwd=arguments.host).strip()
     host_dirty = bool(run(['git', 'status', '--porcelain', 'host'], cwd=arguments.host).strip())
     header_sha = sha256_of(os.path.join(arguments.host, 'host', 'include', 'libretro.h'))
+    # A manifest with a makefile keeps the identity it had before this script
+    # knew another build system.
+    built_with = [build.get('arguments'), build.get('link')]
+    if system != 'make':
+        built_with += [system, build.get('target')]
     identity = hashlib.sha256(json.dumps([
         commit, [entry['sha256'] for entry in applied], host_commit, header_sha, toolchain,
-        build.get('arguments'), build.get('link'),
-    ]).encode()).hexdigest()[:10]
+    ] + built_with).encode()).hexdigest()[:10]
     build_id = '%s-p%d-%s' % (commit[:7], len(applied), identity)
     out = os.path.join(arguments.work, 'out', arguments.core, build_id)
     if os.path.exists(out):
@@ -262,7 +278,8 @@ def main():
         determinism = subprocess.run(
             ['node', os.path.join(arguments.host, 'tests', 'determinism.mjs'), module, game_path,
              '--frames', str(test.get('determinism_frames', 3000)), '--seeds', '1,2',
-             '--late-port', str(test.get('late_port', 1)), '--json', os.path.join(out, 'determinism.json')],
+             '--late-port', str(test.get('late_port', 1)), '--json', os.path.join(out, 'determinism.json')]
+            + (['--draw-again'] if manifest.get('draw_frames_run_again') else []),
             capture_output=True, text=True)
         lines = [line.strip() for line in determinism.stdout.splitlines() if line.strip().startswith(('ok', 'FAIL', 'costs', 'start', 'reset'))]
         checks.append({'name': 'determinism', 'passed': determinism.returncode == 0, 'lines': lines})
@@ -284,6 +301,8 @@ def main():
         'patches': applied,
         'host': {'commit': host_commit, 'uncommitted_changes': host_dirty, 'libretro_h_sha256': header_sha},
         'toolchain': toolchain,
+        'build_system': system,
+        'draw_frames_run_again': bool(manifest.get('draw_frames_run_again')),
         'arguments': build.get('arguments') or [],
         'link': build.get('link') or [],
         'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
