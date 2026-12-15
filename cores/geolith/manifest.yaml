@@ -1,14 +1,18 @@
-# Neo Geo. Built from the original project, with our patches on top.
+# Neo Geo. Built from our mirror of the original project: the original's
+# commit with our changes on top, one commit each, on the mirror's retrolab
+# branch.
 id: geolith
 systems: [neogeo, neogeocd]
 
-upstream:
+origin:
   repository: libretro/geolith-libretro
   commit: b165a0dfbfcb3b048f6da3f61cbeab2cc57f9a43
 
-patches:
-  - patches/geolith/0001-keep-in-the-state-what-a-rollback-needs.patch
-  - patches/geolith/0002-do-not-draw-a-frame-nobody-will-look-at.patch
+mirror:
+  repository: Dgdiniz/geolith-libretro
+  branch: retrolab
+  commit: b05922752afb1f0da30ec0966b01df650314d395
+  changes: 2
 
 build:
   kind: hosted

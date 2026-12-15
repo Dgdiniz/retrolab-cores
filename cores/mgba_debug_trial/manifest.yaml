@@ -1,15 +1,18 @@
 # mGBA with the functions of the debugging trial added to its libretro
 # port (tools/lab/mgba/debug_trial.mjs runs it). A trial: no page loads it.
+# The trial is one commit on a branch of the mirror, over the retrolab one.
 id: mgba_debug_trial
 systems: [gba, gb, gbc]
 
-upstream:
+origin:
   repository: mgba-emu/mgba
   commit: bd002408a90c1cdeb81c9a9020441ed5fbe16ec6
 
-patches:
-  - patches/mgba/0001-keep-in-the-state-what-a-rollback-needs.patch
-  - patches/mgba_debug_trial/0001-trial-a-debugging-frontends-way-in.patch
+mirror:
+  repository: Dgdiniz/mgba
+  branch: retrolab-debug-trial
+  commit: d55858bd45590767fd22452817b0de7a2f0229b7
+  changes: 2
 
 build:
   kind: hosted

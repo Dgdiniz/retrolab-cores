@@ -3,10 +3,14 @@
 
 Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
 
-  1. fetch the source archive of the commit the manifest names from the
-     original project (kept in a local cache, checked against the SHA-256
-     the manifest records), and the archive of each submodule it lists;
-  2. unpack them and apply our patches, in order;
+  1. fetch the source archive of the commit to build (kept in a local
+     cache, checked against the SHA-256 the lock records), and the archive
+     of each submodule the manifest lists. With a mirror, the commit is the
+     mirror's: the original's commit with our changes as commits on top,
+     which the hosting service is asked to confirm, as many as the manifest
+     says; without one, it is the original's;
+  2. unpack them and apply the manifest's patches, in order (a change not
+     yet on a mirror);
   3. compile the core as a library with what the project ships: its
      makefile, gathering the objects where the makefile would link, or its
      CMake files, building the library target the manifest names;
@@ -17,8 +21,12 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
   7. write the artifact: the module, a report, the patches applied and the
      source archives it was built from.
 
+A manifest names the original (origin: repository and commit) and, when the
+core has one, its mirror (mirror: repository, branch, commit, and the number
+of our commits on top of the original's).
+
 usage: build_core.py <core id> [--work <dir>] [--host <libretrolab dir>]
-                     [--jobs N] [--record] [--keep-tree]
+                     [--jobs N] [--record] [--keep-tree] [--as-origin]
 
 Run it where the Emscripten tools are on the path (emsdk_env.sh).
 
@@ -29,6 +37,14 @@ it must find: the SHA-256 of each source archive, the toolchain, and the
 list of what the module imports. A build that finds something else stops.
 --record writes the lock from this build, for a first build or after a
 change that was meant.
+
+A core's makefile may write the commit it was built from into the core
+(GIT_VERSION), and the time of that commit is the compile time: a build from
+a mirror names the mirror's commit. --as-origin builds the mirror's tree
+naming the original's commit and its time instead, so that a mirror whose
+commits are a set of patches gives the module those patches gave on the
+original. It is for comparing; a module the factory publishes names the
+commit it was built from.
 
 The compile step runs the core's own makefile or CMake files and scripts: it
 is given no credential and nothing of this repository but the script that
@@ -81,6 +97,20 @@ def fetch_archive(repository, commit, cache):
             raise SystemExit('could not fetch %s at %s' % (repository, commit))
         os.replace(target + '.part', target)
     return target
+
+
+def mirror_distance(origin, mirror):
+    """How far the mirror's commit is from the original's, as the hosting
+    service counts it: our commits on top, and commits of the original left
+    out. A mirror must leave none out and carry as many as its manifest says."""
+    answer = run(['gh', 'api', 'repos/%s/compare/%s...%s' % (mirror['repository'], origin['commit'], mirror['commit']),
+                  '--jq', '[.ahead_by, .behind_by] | @tsv'])
+    ahead, behind = (int(part) for part in answer.split())
+    if behind != 0 or ahead != mirror.get('changes', 0):
+        raise SystemExit('the mirror %s at %s is %d commits ahead of the original and %d behind; '
+                         'the manifest says %d ahead and none behind'
+                         % (mirror['repository'], mirror['commit'][:7], ahead, behind, mirror.get('changes', 0)))
+    return {'ahead_by': ahead, 'behind_by': behind}
 
 
 def commit_time_of(archive):
@@ -160,6 +190,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=8)
     parser.add_argument('--record', action='store_true')
     parser.add_argument('--keep-tree', action='store_true')
+    parser.add_argument('--as-origin', action='store_true')
     arguments = parser.parse_args()
 
     manifest_path = os.path.join(REPO, 'cores', arguments.core, 'manifest.yaml')
@@ -167,7 +198,9 @@ def main():
         manifest = yaml.safe_load(handle)
     if manifest.get('id') != arguments.core:
         raise SystemExit('the manifest in cores/%s names another core: %s' % (arguments.core, manifest.get('id')))
-    upstream = manifest['upstream']
+    origin = manifest['origin']
+    mirror = manifest.get('mirror')
+    built_from = mirror or origin
     build = manifest['build']
     patches = manifest.get('patches') or []
     lock = Lock(os.path.join(REPO, 'cores', arguments.core, 'lock.json'), arguments.record)
@@ -175,12 +208,15 @@ def main():
 
     # ---- 1. the source ------------------------------------------------------
     cache = os.path.join(arguments.work, 'dl')
-    commit = upstream['commit']
-    archive = fetch_archive(upstream['repository'], commit, cache)
+    commit = built_from['commit']
+    distance = mirror_distance(origin, mirror) if mirror else None
+    if arguments.as_origin and not mirror:
+        raise SystemExit('--as-origin needs a manifest that names a mirror')
+    archive = fetch_archive(built_from['repository'], commit, cache)
     lock.check('source', sha256_of(archive), 'SHA-256 of the source archive')
     sources = [archive]
     submodule_archives = []
-    for submodule in upstream.get('submodules') or []:
+    for submodule in origin.get('submodules') or []:
         sub_archive = fetch_archive(submodule['repository'], submodule['commit'], cache)
         lock.check('source:%s' % submodule['path'], sha256_of(sub_archive),
                    'SHA-256 of the archive of %s' % submodule['path'])
@@ -207,7 +243,9 @@ def main():
     # A core may write the time it was compiled into itself (__DATE__,
     # __TIME__). The compiler is told the time of the commit instead, so the
     # same source gives the same bytes whenever it is built.
-    source_time = commit_time_of(archive)
+    named = origin['commit'] if arguments.as_origin else commit
+    named_archive = fetch_archive(origin['repository'], named, cache) if arguments.as_origin else archive
+    source_time = commit_time_of(named_archive)
     compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
     compile_started = time.time()
     if system == 'make':
@@ -216,7 +254,7 @@ def main():
             command += ['-f', build['makefile']]
         command += list(build.get('arguments') or [])
         command += [
-            'GIT_VERSION=" %s"' % commit[:7],
+            'GIT_VERSION=" %s"' % named[:7],
             'LD=%s' % gather,
             'CC_LINK=%s' % gather,
             'TARGET=%s' % build['library'],
@@ -251,6 +289,8 @@ def main():
     built_with = [build.get('arguments'), build.get('link')]
     if system != 'make':
         built_with += [system, build.get('target')]
+    if arguments.as_origin:
+        built_with += ['named', named, source_time]
     identity = hashlib.sha256(json.dumps([
         commit, [entry['sha256'] for entry in applied], host_commit, header_sha, toolchain,
     ] + built_with).encode()).hexdigest()[:10]
@@ -312,12 +352,16 @@ def main():
     report = {
         'id': arguments.core,
         'build_id': build_id,
-        'upstream': {'repository': upstream['repository'], 'commit': commit, 'submodules': upstream.get('submodules') or []},
+        'origin': {'repository': origin['repository'], 'commit': origin['commit'],
+                   'submodules': origin.get('submodules') or []},
+        'mirror': dict(repository=mirror['repository'], branch=mirror.get('branch'), commit=mirror['commit'],
+                       **distance) if mirror else None,
         'lock': lock.found,
         'patches': applied,
         'host': {'commit': host_commit, 'uncommitted_changes': host_dirty, 'libretro_h_sha256': header_sha},
         'toolchain': toolchain,
         'build_system': system,
+        'named_commit': named,
         'source_date_epoch': source_time,
         'draw_frames_run_again': bool(manifest.get('draw_frames_run_again')),
         'arguments': build.get('arguments') or [],

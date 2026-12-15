@@ -1,14 +1,18 @@
-# Mega Drive, Master System, Game Gear, Sega CD. Built from the libretro
-# project's repository, with our patches on top.
+# Mega Drive, Master System, Game Gear, Sega CD. Built from our mirror of the
+# libretro project's repository: its commit with our changes on top, one
+# commit each, on the mirror's retrolab branch.
 id: genesis_plus_gx
 systems: [megadrive, mastersystem, gamegear, segacd]
 
-upstream:
+origin:
   repository: libretro/Genesis-Plus-GX
   commit: 51348f65738b0c75f4b8b4488fbc67645e3769af
 
-patches:
-  - patches/genesis_plus_gx/0001-keep-in-the-state-what-a-rollback-needs.patch
+mirror:
+  repository: Dgdiniz/Genesis-Plus-GX
+  branch: retrolab
+  commit: f64d50031ece9ac5e76d10f0ce3787cebab261de
+  changes: 1
 
 build:
   kind: hosted

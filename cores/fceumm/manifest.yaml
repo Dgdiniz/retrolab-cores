@@ -1,14 +1,17 @@
-# NES. Built from the original project, with our patches on top.
+# NES. Built from our mirror of the original project: the original's commit
+# with our changes on top, one commit each, on the mirror's retrolab branch.
 id: fceumm
 systems: [nes]
 
-upstream:
+origin:
   repository: libretro/libretro-fceumm
   commit: fb919fb6fa881aaa6279b765d480220579e5c606
 
-# Ours, applied in order. Each file says what it changes and why.
-patches:
-  - patches/fceumm/0001-save-the-sound-state-a-rollback-needs.patch
+mirror:
+  repository: Dgdiniz/libretro-fceumm
+  branch: retrolab
+  commit: c3a91bf8238c82a0db5affb7dae7c8520b397966
+  changes: 1                    # our commits on top of the original's
 
 build:
   kind: hosted                  # the core linked with our host, no RetroArch

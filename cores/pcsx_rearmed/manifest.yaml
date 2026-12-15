@@ -1,10 +1,15 @@
-# PlayStation. Built from the libretro project's repository, with our patches
-# on top. The interpreter only: the recompiler writes machine code as it
-# runs, which a WebAssembly module cannot do.
+# PlayStation, with our patch on top. The interpreter only: the recompiler
+# writes machine code as it runs, which a WebAssembly module cannot do.
+#
+# The commit is the one of the package RetroLab serves today: the head of
+# EmulatorJS's copy of the project, 18 commits of theirs on top of the
+# libretro project's history, which the libretro repository's address serves
+# as well. The patch stays a file here, and the mirror gets no retrolab
+# branch, until it is carried to the original's own main branch.
 id: pcsx_rearmed
 systems: [psx]
 
-upstream:
+origin:
   repository: libretro/pcsx_rearmed
   commit: 588e1338f85a5867e46245f861e3d5958e7a4592
 

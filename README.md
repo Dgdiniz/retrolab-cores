@@ -11,15 +11,18 @@ in.
 ## Layout
 
 - `cores/<id>/manifest.yaml` says what to build: the original repository
-  and commit, our patches, how the project's makefile or CMake files are
+  and commit (`origin`); the core's mirror, a fork of the original whose
+  `retrolab` branch carries our changes, one commit each, and the commit of
+  it to build (`mirror`); how the project's makefile or CMake files are
   called, how the module is linked, the licence, and a game free to run when
   there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.
-- `patches/<id>/` holds our changes to a core, one file each, applied in
-  order. Each file opens with what it changes, why, and how that was
-  measured.
+- `patches/<id>/` holds a change that is not on a mirror yet, one file
+  each, applied in order, opening with what it changes, why, and how that
+  was measured. Today only PCSX ReARMed has one, until its change is carried
+  to the original's own main branch.
 - `tools/build/` builds: `build_core.py` is the one command;
   `gather_objects.sh` stands where a makefile would link; `link_module.sh`
   links a core with the host.
@@ -49,7 +52,10 @@ the commit, the number of patches, and a summary of everything that went
 in: the commit, the patches, the host, the libretro header, the toolchain
 and the arguments. A build of the same manifest gives the same bytes
 whenever it is made: a core that writes the time it was compiled into
-itself is given the time of its commit instead.
+itself is given the time of its commit instead. With a mirror, the build
+first asks the hosting service how far the mirror's commit is from the
+original's, and stops unless it carries exactly the manifest's count of our
+commits and leaves out nothing of the original.
 
 The first build of a manifest, and a build after a change that was meant,
 write the lock:
@@ -66,4 +72,5 @@ measures.
 
 MIT (`LICENSE`), except the files under `patches/`: each one changes the code
 of the core it is named after and is under that core's licence, which the
-core's manifest names.
+core's manifest names. Our commits on each mirror are under the licence of
+that core too.
