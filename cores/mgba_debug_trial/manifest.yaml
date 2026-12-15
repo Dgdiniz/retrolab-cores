@@ -8,6 +8,7 @@ upstream:
   commit: bd002408a90c1cdeb81c9a9020441ed5fbe16ec6
 
 patches:
+  - patches/mgba/0001-keep-in-the-state-what-a-rollback-needs.patch
   - patches/mgba_debug_trial/0001-trial-a-debugging-frontends-way-in.patch
 
 build:

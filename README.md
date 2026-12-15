@@ -27,8 +27,10 @@ in.
   repository built any.
 - `tools/lab/` is for trying a built core by hand: a local page to play on,
   a match of two players through a netplay engine, a tool that says where
-  two states differ after a rollback, a comparison of one match across
-  JavaScript engines, and the debugging trial on mGBA.
+  two states differ after a rollback, a probe of whether a loaded state
+  brings the save memory back, a tool that loads one build's state into
+  another build, a comparison of one match across JavaScript engines, and
+  the debugging trial on mGBA.
 
 ## Building a core
 

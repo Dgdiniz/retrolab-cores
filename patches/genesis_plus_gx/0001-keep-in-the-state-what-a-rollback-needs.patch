@@ -35,8 +35,10 @@ What the state left out, and is kept here:
    (save_sound_buffer), which serves a state taken and loaded straight
    back; a state loaded some frames later, or in another program, needs
    them with it. They are about 140 bytes a buffer.
-5. The cartridge's save memory. A frame run on a wrong guess may write it,
-   and a load did not take the write back. Shining Force II.
+5. The cartridge's save memory, in a short-lived state. A frame run on a
+   wrong guess may write it, and a load did not take the write back
+   (Shining Force II). A state the player keeps is left as it was, without
+   the save memory: loading an old state must not undo a save made since.
 6. The polling detection of the two processors, used with the CD
    hardware. By reading; no game of the ten shows a difference from it.
 
@@ -70,7 +72,7 @@ frames again has to ask for their picture too, and throw it away.
  int state_load(unsigned char *state)
  {
    int i, bufferptr = 0;
-@@ -192,6 +196,31 @@
+@@ -192,6 +196,34 @@
      sms_cart_switch(~io_reg[0x0E]);
    }
  
@@ -86,11 +88,14 @@ frames again has to ask for their picture too, and throw it away.
 +    bufferptr += gamepad_context_load(&state[bufferptr]);
 +    bufferptr += sound_buffer_context_load(&state[bufferptr]);
 +    {
++      /* only a short-lived state brings the save memory back: a state the
++         player keeps leaves it as it is, so that loading an old state does
++         not undo a save made since */
 +      uint8 has_sram;
 +      load_param(&has_sram, sizeof(has_sram));
 +      if (has_sram)
 +      {
-+        if (sram.on && sram.sram)
++        if (fast_savestates && sram.on && sram.sram)
 +        {
 +          memcpy(sram.sram, &state[bufferptr], 0x10000);
 +        }
@@ -102,7 +107,7 @@ frames again has to ask for their picture too, and throw it away.
    return bufferptr;
  }
  
-@@ -283,6 +312,30 @@
+@@ -283,6 +315,30 @@
      bufferptr += sms_cart_context_save(&state[bufferptr]);
    }
  
@@ -120,9 +125,9 @@ frames again has to ask for their picture too, and throw it away.
 +  bufferptr += gamepad_context_save(&state[bufferptr]);
 +  bufferptr += sound_buffer_context_save(&state[bufferptr]);
 +  {
-+    /* the cartridge's save memory: a frame run on a wrong guess may write
-+       it, and a load has to take that write back */
-+    uint8 has_sram = (sram.on && sram.sram) ? 1 : 0;
++    /* the cartridge's save memory, in a short-lived state: a frame run on
++       a wrong guess may write it, and a load has to take that write back */
++    uint8 has_sram = (fast_savestates && sram.on && sram.sram) ? 1 : 0;
 +    save_param(&has_sram, sizeof(has_sram));
 +    if (has_sram)
 +    {

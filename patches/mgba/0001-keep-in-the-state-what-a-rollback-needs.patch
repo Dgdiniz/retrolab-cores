@@ -1,0 +1,438 @@
+Keep in the state what a rollback needs, and hand out a frame's sound with the frame
+
+Found by the determinism test (libretrolab, tests/determinism.mjs): one
+instance plays a match straight through, another plays it the way rollback
+does (a wrong guess of one player's input, the state of the first wrong
+frame loaded back, the frames run again), and the two must reach the same
+state and give the same pictures and samples. Seven games (two Game Boy
+Advance, three Game Boy, two Game Boy Color), three matches of 3 000 frames
+each, about 175 rollbacks a match:
+
+  commit bd00240 as it is   0 of 21 matches pass: the sound differs in
+                            every one; a state loaded and saved straight
+                            back gives other bytes in the two GBA games
+  with this patch           15 of 21: five of the seven games pass
+
+The two that do not are left as they are, see the end.
+
+What a load lost, or changed, and is kept here:
+
+1. The frequency of the two square channels and of the wave channel. On
+   the GBA these registers can be written and not read, so the register
+   memory the state carries does not have them, and a load, which writes
+   the registers again from that memory, set the three frequencies to
+   zero until the game next wrote them. On the Game Boy a frequency sweep
+   moves channel 1's frequency and leaves the register as written, and a
+   load put the frequency back to the written one.
+2. The timesteps left until channel 1's next sweep.
+3. What each channel is putting out. It is not always what the other
+   fields give: a write to the duty or the envelope changes them and
+   leaves the output until the channel next moves. A load kept the output
+   of the machine that was there before.
+4. The samples channel 4 has gathered since the last output sample, which
+   a load set to zero, and the position in the wave of channel 3 on the
+   Game Boy, which a load left as it was.
+5. Where the square channels are in their cycle, on the GBA. After
+   reading the channels, a load writes four registers again, and each
+   write runs its channel up to the present, where the machine that saved
+   had not: a state loaded and saved straight back had other bytes. The
+   channels are read once more after those writes.
+
+They go in fields the state had in reserve, behind one flag bit that says
+they are there. A state without the flag loads as it always did, and a
+build without this patch reads a state with them and does not look.
+
+Two changes in the libretro port:
+
+6. Every sample a frame made is handed out with that frame. The port
+   handed out a running average of the count and kept the rest for the
+   next frame (GBA), or handed out blocks of 512 and kept the rest (Game
+   Boy). What it kept is in no state: after a load, the sound of the
+   frames that followed depended on what had been kept before.
+7. A state the frontend says is short-lived (taken to come back to within
+   the session) brings the game's save memory back when it is loaded. The
+   port saved the save memory in every state and loaded it from none, so
+   what a frame run on a wrong guess wrote there stayed. A state the
+   player keeps is loaded as before, without the save memory: loading an
+   old state must not undo a save made since. Measured by
+   tools/lab/save_memory_probe.mjs.
+
+Not fixed, by reading the bytes that differ and no further:
+
+- A game that runs as a Super Game Boy game (Pokemon Red): the command
+   being received from the game is not whole in the state, and the
+   picture differs after a load.
+- A cartridge with a clock (Pokemon Crystal): the save memory ends with
+   the clock's values, written by a timer that is in no state, and the
+   state carries the save memory; the clock itself is read from the
+   computer's, where two players' computers do not agree.
+
+--- a/include/mgba/internal/gb/audio.h
++++ b/include/mgba/internal/gb/audio.h
+@@ -247,6 +247,7 @@
+ struct GBSerializedPSGState;
+ void GBAudioPSGSerialize(const struct GBAudio* audio, struct GBSerializedPSGState* state, uint32_t* flagsOut);
+ void GBAudioPSGDeserialize(struct GBAudio* audio, const struct GBSerializedPSGState* state, const uint32_t* flagsIn);
++void GBAudioPSGDeserializeChannels(struct GBAudio* audio, const struct GBSerializedPSGState* state, const uint32_t* flagsIn);
+ 
+ struct GBSerializedState;
+ void GBAudioSerialize(const struct GBAudio* audio, struct GBSerializedState* state);
+--- a/include/mgba/internal/gb/serialize.h
++++ b/include/mgba/internal/gb/serialize.h
+@@ -59,24 +59,30 @@
+  *   | bits 21 - 23: Duty index
+  *   | bits 24 - 31: Reserved
+  * | 0x0004C - 0x0004F: Next frame
+- * | 0x00050 - 0x00053: Reserved
++ * | 0x00050 - 0x00053: Channel outputs, one byte each, channel 1 first
+  * | 0x00054 - 0x00057: Sweep state
+  *   | bits 0 - 2: Timesteps
+- *   | bits 3 - 31: Reserved
++ *   | bits 3 - 6: Timesteps left until the next sweep
++ *   | bit 7: Reserved
++ *   | bits 8 - 18: Channel 1 frequency register
++ *   | bits 19 - 29: Channel 3 frequency register
++ *   | bits 30 - 31: Reserved
+  * | 0x00058 - 0x0005B: Last update
+  * 0x0005C - 0x0006B: Audio channel 2 state
+  * | 0x0005C - 0x0005F: Envelepe timing
+  *   | bits 0 - 2: Remaining length
+  *   | bits 3 - 5: Next step
+- *   | bits 6 - 20: Reserved
++ *   | bits 6 - 9: Reserved
++ *   | bits 10 - 20: Frequency register
+  *   | bits 21 - 23: Duty index
+  *   | bits 24 - 31: Reserved
+- * | 0x00060 - 0x00067: Reserved
++ * | 0x00060 - 0x00063: Channel 4 samples gathered since the last output
++ * | 0x00064 - 0x00067: Channel 4 sum of the samples gathered
+  * | 0x00068 - 0x0006B: Last update
+  * 0x0006C - 0x00093: Audio channel 3 state
+  * | 0x0006C - 0x0008B: Wave banks
+  * | 0x0008C - 0x0008D: Remaining length
+- * | 0x0008E - 0x0008F: Reserved
++ * | 0x0008E - 0x0008F: Position in the wave
+  * | 0x00090 - 0x00093: Next event
+  * 0x00094 - 0x000A3: Audio channel 4 state
+  * | 0x00094 - 0x00097: Linear feedback shift register state
+@@ -108,7 +114,9 @@
+  *   | bit 2: Has channel 1 sweep occurred?
+  *   | bit 3: Is channel 3's memory readable?
+  *   | bit 4: Skip frame
+- *   | bits 5 - 7: Reserved
++ *   | bit 5: Has the fields added later: channel outputs, channel 4's gathered samples,
++ *            position in the wave, frequency registers, timesteps left until the next sweep
++ *   | bits 6 - 7: Reserved
+  * | 0x000A8 - 0x000AB: Left capacitor charge
+  * | 0x000AC - 0x000AF: Right capacitor charge
+  * | 0x000B0 - 0x000B3: Next sample
+@@ -211,6 +219,7 @@
+ DECL_BIT(GBSerializedAudioFlags, Ch1SweepOccurred, 26);
+ DECL_BIT(GBSerializedAudioFlags, Ch3Readable, 27);
+ DECL_BIT(GBSerializedAudioFlags, SkipFrame, 28);
++DECL_BIT(GBSerializedAudioFlags, HasOutputs, 29);
+ 
+ DECL_BITFIELD(GBSerializedAudioEnvelope, uint32_t);
+ DECL_BITS(GBSerializedAudioEnvelope, Length, 0, 7);
+@@ -220,24 +229,28 @@
+ 
+ DECL_BITFIELD(GBSerializedAudioSweep, uint32_t);
+ DECL_BITS(GBSerializedAudioSweep, Time, 0, 3);
++DECL_BITS(GBSerializedAudioSweep, Step, 3, 4);
++DECL_BITS(GBSerializedAudioSweep, Ch1Frequency, 8, 11);
++DECL_BITS(GBSerializedAudioSweep, Ch3Rate, 19, 11);
+ 
+ struct GBSerializedPSGState {
+ 	struct {
+ 		GBSerializedAudioEnvelope envelope;
+ 		int32_t nextFrame;
+-		int32_t reserved;
++		uint32_t outputs;
+ 		GBSerializedAudioSweep sweep;
+ 		uint32_t lastUpdate;
+ 	} ch1;
+ 	struct {
+ 		GBSerializedAudioEnvelope envelope;
+-		int32_t reserved[2];
++		int32_t noiseCount;
++		int32_t noiseSum;
+ 		uint32_t lastUpdate;
+ 	} ch2;
+ 	struct {
+ 		uint32_t wavebanks[8];
+ 		int16_t length;
+-		int16_t reserved;
++		int16_t window;
+ 		uint32_t nextEvent;
+ 	} ch3;
+ 	struct {
+--- a/include/mgba/internal/gba/serialize.h
++++ b/include/mgba/internal/gba/serialize.h
+@@ -42,24 +42,29 @@
+  *   | bits 21 - 23: Duty index
+  *   | bits 24 - 31: Reserved
+  * | 0x00134 - 0x00137: Next frame
+- * | 0x00138 - 0x0013B: Reserved
++ * | 0x00138 - 0x0013B: Channel outputs, one byte each, channel 1 first
+  * | 0x0013C - 0x0013F: Sweep state
+  *   | bits 0 - 2: Timesteps
+- *   | bits 3 - 7: Reserved
++ *   | bits 3 - 6: Timesteps left until the next sweep
++ *   | bit 7: Reserved
++ *   | bits 8 - 18: Channel 1 frequency register
++ *   | bits 19 - 29: Channel 3 frequency register
+  * | 0x00140 - 0x00143: Last update
+  * 0x00144 - 0x00153: Audio channel 2 state
+  * | 0x00144 - 0x00147: Envelepe timing
+  *   | bits 0 - 2: Remaining length
+  *   | bits 3 - 5: Next step
+- *   | bits 6 - 20: Reserved
++ *   | bits 6 - 9: Reserved
++ *   | bits 10 - 20: Frequency register
+  *   | bits 21 - 23: Duty index
+  *   | bits 24 - 31: Reserved
+- * | 0x00148 - 0x0014F: Reserved
++ * | 0x00148 - 0x0014B: Channel 4 samples gathered since the last output
++ * | 0x0014C - 0x0014F: Channel 4 sum of the samples gathered
+  * | 0x00150 - 0x00153: Last update
+  * 0x00154 - 0x0017B: Audio channel 3 state
+  * | 0x00154 - 0x00173: Wave banks
+  * | 0x00174 - 0x00175: Remaining length
+- * | 0x00176 - 0x00177: Reserved
++ * | 0x00176 - 0x00177: Position in the wave
+  * | 0x00178 - 0x0017B: Next event
+  * 0x0017C - 0x0018B: Audio channel 4 state
+  * | 0x0017C - 0x0017F: Linear feedback shift register state
+@@ -103,7 +108,9 @@
+  *   | bit 2: Has channel 1 sweep occurred?
+  *   | bit 3: Is channel 3's memory readable?
+  *   | bit 4: Skip frame
+- *   | bits 5 - 7: Reserved
++ *   | bit 5: Has the fields added later: channel outputs, channel 4's gathered samples,
++ *            position in the wave, frequency registers, timesteps left until the next sweep
++ *   | bits 6 - 7: Reserved
+  * | 0x001E0 - 0x001E3: Last sample
+  * | 0x001E4 - 0x001E7: Additional audio flags
+  *   | bits 0 - 3: Current sample index
+--- a/src/gb/audio.c
++++ b/src/gb/audio.c
+@@ -1011,6 +1011,12 @@
+ 	ch1Flags = GBSerializedAudioEnvelopeSetFrequency(ch1Flags, audio->ch1.sweep.realFrequency);
+ 	ch1Flags = GBSerializedAudioEnvelopeSetDutyIndex(ch1Flags, audio->ch1.index);
+ 	sweep = GBSerializedAudioSweepSetTime(sweep, audio->ch1.sweep.time & 7);
++	sweep = GBSerializedAudioSweepSetStep(sweep, audio->ch1.sweep.step);
++	// The frequency registers: on the GBA they can be written and not read,
++	// so the register memory of the state does not have them; on the GB a
++	// sweep moves the frequency and leaves the register as written.
++	sweep = GBSerializedAudioSweepSetCh1Frequency(sweep, audio->ch1.control.frequency);
++	sweep = GBSerializedAudioSweepSetCh3Rate(sweep, audio->ch3.rate);
+ 	STORE_32LE(ch1Flags, 0, &state->ch1.envelope);
+ 	STORE_32LE(sweep, 0, &state->ch1.sweep);
+ 	STORE_32LE(audio->ch1.lastUpdate - mTimingCurrentTime(audio->timing), 0, &state->ch1.lastUpdate);
+@@ -1019,6 +1025,7 @@
+ 	flags = GBSerializedAudioFlagsSetCh2Dead(flags, audio->ch2.envelope.dead);
+ 	ch2Flags = GBSerializedAudioEnvelopeSetLength(ch2Flags, audio->ch2.control.length);
+ 	ch2Flags = GBSerializedAudioEnvelopeSetNextStep(ch2Flags, audio->ch2.envelope.nextStep);
++	ch2Flags = GBSerializedAudioEnvelopeSetFrequency(ch2Flags, audio->ch2.control.frequency);
+ 	ch2Flags = GBSerializedAudioEnvelopeSetDutyIndex(ch2Flags, audio->ch2.index);
+ 	STORE_32LE(ch2Flags, 0, &state->ch2.envelope);
+ 	STORE_32LE(audio->ch2.lastUpdate - mTimingCurrentTime(audio->timing), 0, &state->ch2.lastUpdate);
+@@ -1041,10 +1048,36 @@
+ 	cycles *= 8 * audio->timingFactor;
+ 	STORE_32LE(audio->ch4.lastEvent + cycles, 0, &state->ch4.nextEvent);
+ 
++	// What each channel is putting out is not always what its other fields
++	// give: a write to the duty or the envelope changes them and leaves the
++	// output until the channel next moves. A machine that loads the state
++	// has to go on from the same outputs.
++	uint32_t outputs = (uint8_t) audio->ch1.sample;
++	outputs |= (uint32_t) (uint8_t) audio->ch2.sample << 8;
++	outputs |= (uint32_t) (uint8_t) audio->ch3.sample << 16;
++	outputs |= (uint32_t) (uint8_t) audio->ch4.sample << 24;
++	STORE_32LE(outputs, 0, &state->ch1.outputs);
++	STORE_32LE(audio->ch4.nSamples, 0, &state->ch2.noiseCount);
++	STORE_32LE(audio->ch4.samples, 0, &state->ch2.noiseSum);
++	STORE_16LE(audio->ch3.window, 0, &state->ch3.window);
++	flags = GBSerializedAudioFlagsFillHasOutputs(flags);
++
+ 	STORE_32LE(flags, 0, flagsOut);
+ }
+ 
+ void GBAudioPSGDeserialize(struct GBAudio* audio, const struct GBSerializedPSGState* state, const uint32_t* flagsIn) {
++	if (audio->style == GB_AUDIO_GBA) {
++		uint32_t when;
++		LOAD_32LE(when, 0, &state->ch1.nextFrame);
++		mTimingSchedule(audio->timing, &audio->frameEvent, when);
++	}
++	GBAudioPSGDeserializeChannels(audio, state, flagsIn);
++}
++
++// Everything of the channels, and nothing that is scheduled: it can be done
++// again after a register write made while loading, which runs the channels up
++// to the present where the machine that saved had not.
++void GBAudioPSGDeserializeChannels(struct GBAudio* audio, const struct GBSerializedPSGState* state, const uint32_t* flagsIn) {
+ 	uint32_t flags;
+ 	uint32_t sweep;
+ 	uint32_t ch1Flags = 0;
+@@ -1058,11 +1091,6 @@
+ 	audio->playingCh4 = !!(*audio->nr52 & 0x0008);
+ 	audio->enable = GBAudioEnableGetEnable(*audio->nr52);
+ 
+-	if (audio->style == GB_AUDIO_GBA) {
+-		LOAD_32LE(when, 0, &state->ch1.nextFrame);
+-		mTimingSchedule(audio->timing, &audio->frameEvent, when);
+-	}
+-
+ 	LOAD_32LE(flags, 0, flagsIn);
+ 	audio->frame = GBSerializedAudioFlagsGetFrame(flags);
+ 	audio->skipFrame = GBSerializedAudioFlagsGetSkipFrame(flags);
+@@ -1118,8 +1146,29 @@
+ 			audio->ch4.lastEvent = currentTime + (when & (cycles - 1)) - cycles;
+ 		}
+ 	}
+-	audio->ch4.nSamples = 0;
+-	audio->ch4.samples = 0;
++	if (GBSerializedAudioFlagsIsHasOutputs(flags)) {
++		uint32_t outputs;
++		int16_t window;
++		LOAD_32LE(outputs, 0, &state->ch1.outputs);
++		audio->ch1.sample = (int8_t) outputs;
++		audio->ch2.sample = (int8_t) (outputs >> 8);
++		audio->ch3.sample = (int8_t) (outputs >> 16);
++		audio->ch4.sample = (int8_t) (outputs >> 24);
++		LOAD_32LE(audio->ch4.nSamples, 0, &state->ch2.noiseCount);
++		LOAD_32LE(audio->ch4.samples, 0, &state->ch2.noiseSum);
++		LOAD_16LE(window, 0, &state->ch3.window);
++		audio->ch3.window = window & 0x1F;
++		audio->ch1.sweep.step = GBSerializedAudioSweepGetStep(sweep);
++		audio->ch1.control.frequency = GBSerializedAudioSweepGetCh1Frequency(sweep);
++		audio->ch2.control.frequency = GBSerializedAudioEnvelopeGetFrequency(ch2Flags);
++		audio->ch3.rate = GBSerializedAudioSweepGetCh3Rate(sweep);
++	} else {
++		// A state from before these were saved
++		_updateSquareSample(&audio->ch1);
++		_updateSquareSample(&audio->ch2);
++		audio->ch4.nSamples = 0;
++		audio->ch4.samples = 0;
++	}
+ }
+ 
+ void GBAudioSerialize(const struct GBAudio* audio, struct GBSerializedState* state) {
+--- a/src/gba/audio.c
++++ b/src/gba/audio.c
+@@ -512,6 +512,9 @@
+ 	GBAIOWrite(audio->p, GBA_REG_SOUND3CNT_X, reg & 0x7FFF);
+ 	LOAD_16(reg, GBA_REG_SOUND4CNT_HI, state->io);
+ 	GBAIOWrite(audio->p, GBA_REG_SOUND4CNT_HI, reg & 0x7FFF);
++	// Those writes ran the channels up to the present, which the machine that
++	// saved had not done: the channels go back to what the state has.
++	GBAudioPSGDeserializeChannels(&audio->psg, &state->audio.psg, &state->audio.flags);
+ 
+ 	LOAD_32(audio->chA.internalSample, 0, &state->audio.internalA);
+ 	LOAD_32(audio->chB.internalSample, 0, &state->audio.internalB);
+--- a/src/platform/libretro/libretro.c
++++ b/src/platform/libretro/libretro.c
+@@ -29,10 +29,12 @@
+ #include "libretro_core_options.h"
+ 
+ #define GB_SAMPLES 512
+-/* An alpha factor of 1/180 is *somewhat* equivalent
+- * to calculating the average for the last 180
+- * frames, or 3 seconds of runtime... */
+-#define SAMPLES_PER_FRAME_MOVING_AVG_ALPHA (1.0f / 180.0f)
++
++/* The header that comes with this port is from before this request. */
++#ifndef RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT
++#define RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT (72 | RETRO_ENVIRONMENT_EXPERIMENTAL)
++#define RETRO_SAVESTATE_CONTEXT_NORMAL 0
++#endif
+ #define EVENT_RATE 60
+ 
+ #define VIDEO_WIDTH_MAX  256
+@@ -69,7 +71,6 @@
+ static mColor* outputBuffer = NULL;
+ static int16_t *audioSampleBuffer = NULL;
+ static size_t audioSampleBufferSize;
+-static float audioSamplesPerFrameAvg;
+ static void* data;
+ static size_t dataSize;
+ static void* savedata;
+@@ -520,7 +521,6 @@
+ 		audioSampleBuffer = NULL;
+ 	}
+ 	audioSampleBufferSize = 0;
+-	audioSamplesPerFrameAvg = 0.0f;
+ 
+ 	if (sensorStateCallback) {
+ 		sensorStateCallback(0, RETRO_SENSOR_ACCELEROMETER_DISABLE, EVENT_RATE);
+@@ -617,21 +617,16 @@
+ 	core->currentVideoSize(core, &width, &height);
+ 	videoCallback(outputBuffer, width, height, BYTES_PER_PIXEL * 256);
+ 
+-#ifdef M_CORE_GBA
+-	if (core->platform(core) == mPLATFORM_GBA) {
++	/* Every sample the frame made is handed out with the frame, on either
++	 * platform. Samples held back for the next frame, to even out the
++	 * count or to fill a block, are in no saved state: after a state is
++	 * loaded, the sound of the frames that follow would depend on what
++	 * was held back before. */
++	{
+ 		struct mAudioBuffer *buffer = core->getAudioBuffer(core);
+ 		int samplesAvail            = mAudioBufferAvailable(buffer);
+ 		if (samplesAvail > 0) {
+-			/* Update 'running average' of number of
+-			 * samples per frame.
+-			 * Note that this is not a true running
+-			 * average, but just a leaky-integrator/
+-			 * exponential moving average, used because
+-			 * it is simple and fast (i.e. requires no
+-			 * window of samples). */
+-			audioSamplesPerFrameAvg = (SAMPLES_PER_FRAME_MOVING_AVG_ALPHA * (float)samplesAvail) +
+-					((1.0f - SAMPLES_PER_FRAME_MOVING_AVG_ALPHA) * audioSamplesPerFrameAvg);
+-			size_t samplesToRead = (size_t)(audioSamplesPerFrameAvg);
++			size_t samplesToRead = (size_t) samplesAvail;
+ 			/* Resize audio output buffer, if required */
+ 			if (audioSampleBufferSize < (samplesToRead * 2)) {
+ 				audioSampleBufferSize = (samplesToRead * 2);
+@@ -646,7 +641,6 @@
+ 			}
+ 		}
+ 	}
+-#endif
+ }
+ 
+ static void _setupMaps(struct mCore* core) {
+@@ -887,7 +881,6 @@
+ 			(float)core->frequency(core));
+ 		audioSampleBufferSize  = ceil(audioSamplesPerFrame) * 2;
+ 		audioSampleBuffer = malloc(audioSampleBufferSize * sizeof(int16_t));
+-		audioSamplesPerFrameAvg = (float) audioSamplesPerFrame;
+ 		/* Internal audio buffer size should be
+ 		 * audioSamplesPerFrame, but number of samples
+ 		 * actually generated varies slightly on a
+@@ -913,7 +906,6 @@
+ 		stream.postAudioBuffer = _postAudioBuffer;
+ 		audioSampleBufferSize = GB_SAMPLES * 2;
+ 		audioSampleBuffer = malloc(audioSampleBufferSize * sizeof(int16_t));
+-		audioSamplesPerFrameAvg = GB_SAMPLES;
+ 		core->setAudioBufferSize(core, GB_SAMPLES);
+ 	}
+ 
+@@ -1040,7 +1032,16 @@
+ 		_doDeferredSetup();
+ 	}
+ 	struct VFile* vfm = VFileFromConstMemory(data, size);
+-	bool success = mCoreLoadStateNamed(core, vfm, SAVESTATE_RTC);
++	/* A state the frontend took to come back to within the session (to run
++	 * frames again after a late input, or to look ahead) brings the save
++	 * memory back with it: what a frame wrote there would otherwise outlive
++	 * the frame. A state the player loads leaves the save memory as it is. */
++	int flags = SAVESTATE_RTC;
++	int context = RETRO_SAVESTATE_CONTEXT_NORMAL;
++	if (environCallback(RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT, &context) && context != RETRO_SAVESTATE_CONTEXT_NORMAL) {
++		flags |= SAVESTATE_SAVEDATA;
++	}
++	bool success = mCoreLoadStateNamed(core, vfm, flags);
+ 	vfm->close(vfm);
+ 	return success;
+ }

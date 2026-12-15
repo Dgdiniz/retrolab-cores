@@ -1,5 +1,5 @@
 # Game Boy Advance, Game Boy, Game Boy Color. Built from the original
-# project, through its CMake files.
+# project, through its CMake files, with our patches on top.
 id: mgba
 systems: [gba, gb, gbc]
 
@@ -7,7 +7,8 @@ upstream:
   repository: mgba-emu/mgba
   commit: bd002408a90c1cdeb81c9a9020441ed5fbe16ec6
 
-patches: []
+patches:
+  - patches/mgba/0001-keep-in-the-state-what-a-rollback-needs.patch
 
 build:
   kind: hosted
