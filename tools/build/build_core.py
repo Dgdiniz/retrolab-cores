@@ -213,7 +213,9 @@ def main():
     # ---- 4. the module ------------------------------------------------------
     toolchain = run(['emcc', '--version']).splitlines()[0]
     lock.check('toolchain', toolchain, 'toolchain')
-    host_commit = run(['git', 'rev-parse', 'HEAD'], cwd=arguments.host).strip()
+    # The last commit that changed the host: a change elsewhere in that
+    # repository does not make another build.
+    host_commit = run(['git', 'log', '-1', '--format=%H', '--', 'host'], cwd=arguments.host).strip()
     host_dirty = bool(run(['git', 'status', '--porcelain', 'host'], cwd=arguments.host).strip())
     header_sha = sha256_of(os.path.join(arguments.host, 'host', 'include', 'libretro.h'))
     identity = hashlib.sha256(json.dumps([
