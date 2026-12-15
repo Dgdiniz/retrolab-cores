@@ -1,0 +1,134 @@
+In progress: keep in the state what the interpreter carries, and leave the machine alone when a state is taken
+
+Not finished: with it the picture no longer differs after a rollback, and
+the state and the sound still do while the game plays audio from the disc.
+
+Found by the determinism test and the tool that says where two states
+differ (libretrolab, retrolab-cores), against commit 588e133, with the
+interpreter, which is what runs in WebAssembly (the recompiler is left out
+of that build). One match of Resident Evil, 3 000 frames, 172 rollbacks:
+
+  as it is         the state differs at all 11 points, the picture in 94
+                   frames, the sound in 259
+  with this patch  the picture in none; the state at 4 points; the sound in
+                   6 frames
+
+What it changes:
+
+1. A count of saves went into every state (save_counter), so two states of
+   the same machine never had the same bytes. Nothing reads the count; it
+   no longer moves.
+2. The interpreter's fractional cycle count (subCycle) was zeroed after
+   every load, and the loads still on their way (the load delay slots)
+   were applied early before every save and dropped after every load. They
+   are now kept in the block the state already has for such values, behind
+   a signature, and taking a state no longer moves the machine. Measured
+   before: a state taken and loaded straight back before each frame left
+   the cycle count one off in the second frame.
+3. The video plugin restored its control registers by writing them again,
+   which left the command number in the top byte of each, where a register
+   still at its reset value had none: the same machine saved other bytes.
+   The registers are put back as they were saved.
+
+What is left, seen and not done: the sound unit restores its buffer of
+audio from the disc by feeding the last sector again, which leaves another
+number of samples waiting (xa_left); the rest of the state after that was
+not compared.
+
+--- a/libpcsxcore/misc.c
++++ b/libpcsxcore/misc.c
+@@ -698,7 +698,15 @@
+ 	u32 frame_counter;
+ 	int CdromFrontendId;
+ 	u32 save_counter;
++	// what the interpreter carries from one instruction to the next
++	u32 ext_magic;
++	u32 subCycle;
++	u32 dloadVal[2];
++	u8  dloadSel;
++	u8  dloadReg[2];
++	u8  stop;
+ };
++#define MISC_EXT_MAGIC 0x31584c52 // "RLX1"
+ 
+ #define EX_SCREENPIC_SIZE (128 * 96 * 3)
+ 
+@@ -729,7 +737,15 @@
+ 	misc->gpuSr = HW_GPU_STATUS;
+ 	misc->frame_counter = frame_counter;
+ 	misc->CdromFrontendId = CdromFrontendId;
+-	misc->save_counter = ++save_counter;
++	misc->save_counter = save_counter;
++	misc->ext_magic = MISC_EXT_MAGIC;
++	misc->subCycle = psxRegs.subCycle;
++	misc->dloadVal[0] = psxRegs.dloadVal[0];
++	misc->dloadVal[1] = psxRegs.dloadVal[1];
++	misc->dloadSel = psxRegs.dloadSel;
++	misc->dloadReg[0] = psxRegs.dloadReg[0];
++	misc->dloadReg[1] = psxRegs.dloadReg[1];
++	misc->stop = psxRegs.stop;
+ 
+ 	psxCpu->Notify(R3000ACPU_NOTIFY_BEFORE_SAVE, NULL);
+ 
+@@ -798,6 +814,7 @@
+ 
+ int LoadState(const char *file) {
+ 	struct misc_save_data *misc = (void *)(psxH + 0xf000);
++	struct misc_save_data ext = { 0, };
+ 	u32 biosBranchCheckOld = psxRegs.biosBranchCheck;
+ 	void *f;
+ 	GPUFreeze_t *gpufP = NULL;
+@@ -862,6 +879,10 @@
+ 		CdromFrontendId = misc->CdromFrontendId;
+ 		if (misc->save_counter)
+ 			save_counter = misc->save_counter;
++		if (misc->ext_magic == MISC_EXT_MAGIC) {
++			ext = *misc;
++			psxRegs.stop = misc->stop;
++		}
+ 	}
+ 
+ 	if (Config.HLE)
+@@ -903,6 +924,17 @@
+ 
+ 	psxCpu->Notify(R3000ACPU_NOTIFY_AFTER_LOAD, NULL);
+ 
++	// the notification above clears what the interpreter carries between
++	// instructions; a state that has it puts it back
++	if (ext.ext_magic == MISC_EXT_MAGIC) {
++		psxRegs.subCycle = ext.subCycle;
++		psxRegs.dloadVal[0] = ext.dloadVal[0];
++		psxRegs.dloadVal[1] = ext.dloadVal[1];
++		psxRegs.dloadSel = ext.dloadSel;
++		psxRegs.dloadReg[0] = ext.dloadReg[0];
++		psxRegs.dloadReg[1] = ext.dloadReg[1];
++	}
++
+ 	result = 0;
+ cleanup:
+ 	memset(misc, 0, sizeof(*misc));
+--- a/libpcsxcore/psxinterpreter.c
++++ b/libpcsxcore/psxinterpreter.c
+@@ -1240,7 +1240,8 @@
+ static void intNotify(enum R3000Anote note, void *data) {
+ 	switch (note) {
+ 	case R3000ACPU_NOTIFY_BEFORE_SAVE:
+-		dloadFlush(&psxRegs);
++		// a load still on its way is saved with the state (misc.c):
++		// taking a state leaves the machine as it was
+ 		break;
+ 	case R3000ACPU_NOTIFY_AFTER_LOAD:
+ 		dloadClear(&psxRegs);
+--- a/plugins/gpulib/gpu.c
++++ b/plugins/gpulib/gpu.c
+@@ -1024,6 +1024,10 @@
+       gpu.cmd_len = 0;
+       for (i = 8; i > 1; i--)
+         GPUwriteStatus((i << 24) | freeze->ulControl[i]);
++      // the writes above leave the command number in each register's top
++      // byte, which a register still at its reset value did not have: put
++      // back the registers as they were saved
++      memcpy(gpu.regs, freeze->ulControl, sizeof(gpu.regs));
+       renderer_sync_ecmds(gpu.ex_regs);
+       renderer_update_caches(0, 0, 1024, 512, 0);
+       gpu_async_sync_ecmds(&gpu);
