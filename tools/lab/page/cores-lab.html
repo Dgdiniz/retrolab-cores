@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cores lab</title>
+<style>
+body { margin: 0; padding: 8px; background: #111; color: #ddd; font: 13px monospace; }
+.row { display: flex; gap: 12px; align-items: flex-start; }
+.pane { width: 512px; }
+.box { position: relative; width: 512px; height: 448px; background: #000; }
+canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+#log { white-space: pre-wrap; padding: 6px 0; max-height: 300px; overflow: auto; }
+button { font: inherit; }
+</style>
+</head>
+<body>
+<div>
+  <button id="hosted-go">Hosted: start</button>
+  <button id="hosted-stop">Hosted: stop</button>
+  <button id="today-go">Today's package: start</button>
+  <select id="shader"></select>
+  <span>keys: arrows, Z = B, X = A, Enter = Start, Shift = Select</span>
+</div>
+<div class="row">
+  <div class="pane"><div>hosted (our frontend code)</div><div class="box"><canvas id="hosted"></canvas></div></div>
+  <div class="pane"><div>today's package (RetroArch)</div><div class="box" id="today-box"><canvas id="today"></canvas></div></div>
+</div>
+<div id="log"></div>
+<script type="module" src="/cores-lab/main.ts"></script>
+</body>
+</html>
