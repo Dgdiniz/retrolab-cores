@@ -8,9 +8,13 @@ copied from, the repository and commit of its core, the commit of the
 frontend linked into it, the compiler the binary names, and the archive that
 holds its source.
 
-usage: write_records.py --set <directory> --channel NAME [--channel NAME ...] --out <packages.json>
+usage: write_records.py --set <directory> --channel NAME [--channel NAME ...] --out <packages.json> [--own]
 
 <directory> holds manifest.json, builds.json, unpacked/ and sources/sources.json.
+
+With --own the packages are ones we built ourselves and already serve: the
+record says what each binary tells about its origin, names no source archive
+(none was kept when they were built), and says so.
 """
 import argparse
 import json
@@ -22,6 +26,8 @@ COMPILER = re.compile(rb'(\d+\.\d+\.\d+(?:git)?) \(https?:/+github\.com/llvm/llv
 
 
 def compiler_of(folder):
+    if not os.path.isdir(folder):
+        return None
     for name in os.listdir(folder):
         if name.endswith('.wasm'):
             with open(os.path.join(folder, name), 'rb') as handle:
@@ -42,6 +48,7 @@ def main():
     parser.add_argument('--channel', action='append', required=True)
     parser.add_argument('--out', required=True)
     parser.add_argument('--frontend', default='EmulatorJS/RetroArch')
+    parser.add_argument('--own', action='store_true')
     args = parser.parse_args()
 
     fetched = {r['id']: r for r in load(os.path.join(args.set, 'manifest.json'))}
@@ -60,9 +67,13 @@ def main():
             'file': record['file'],
             'bytes': record['bytes'],
             'sha256': record['sha256'],
-            'copied_from': record['url'],
-            'copied_at': record['fetched_at'],
         }
+        if args.own:
+            entry['served_at'] = record['url']
+            entry['read_at'] = record['fetched_at']
+        else:
+            entry['copied_from'] = record['url']
+            entry['copied_at'] = record['fetched_at']
         for meta, key in (('build.json', 'declares'), ('core.json', None)):
             path = os.path.join(folder, meta)
             if not os.path.isfile(path):
@@ -73,6 +84,7 @@ def main():
             else:
                 entry['make'] = data.get('makeoptions')
                 entry['license_file'] = data.get('license') or None
+        archives = archive_of.get(identifier)
         core = build.get('core')
         if core and build.get('repository'):
             entry['core'] = {
@@ -80,30 +92,42 @@ def main():
                 'commit': core['commit'],
                 'commit_date': core['date'],
                 'version_string': core['version_string'].strip(),
-                'source': 'sources/' + archive_of[identifier]['core'],
             }
+            if archives:
+                entry['core']['source'] = 'sources/' + archives['core']
         frontend = build.get('frontend')
         if frontend:
             entry['frontend'] = {
                 'repository': 'https://github.com/' + args.frontend,
                 'commit': frontend['commit'],
                 'commit_date': frontend['date'],
-                'source': 'sources/' + archive_of[identifier]['frontend'],
             }
+            if archives:
+                entry['frontend']['source'] = 'sources/' + archives['frontend']
         entry['compiler'] = compiler_of(folder)
+        if args.own:
+            entry['origin'] = 'identified by the binary' if 'core' in entry else 'not identified by the binary'
         packages.append(entry)
 
-    document = {
-        'about': (
+    if args.own:
+        about = (
+            'Core packages built by us and served from this bucket. No record was kept when each was '
+            'built, so this one is read back from the files: the commit a binary names for its core '
+            'and for the frontend linked into it, where it names one, and the compiler. A commit '
+            'listed here was confirmed to exist in the repository beside it; our own changes on top '
+            'of it, where there were any, are not in this record, and no source archive is kept '
+            'beside these packages.'
+        )
+    else:
+        about = (
             'Core packages copied byte for byte from the server named in each entry, kept here so '
             'they cannot change. Each binary carries the commit its core was built from; that commit '
             'was confirmed in the repository the package itself names, and the source of exactly '
             'that commit is in the archive named beside it, with the source of the frontend linked '
             'into the package. sources.json lists the archives and the commits their submodules are '
             'pinned at.'
-        ),
-        'packages': packages,
-    }
+        )
+    document = {'about': about, 'packages': packages}
     with open(args.out, 'w', encoding='utf-8') as handle:
         json.dump(document, handle, indent=2)
         handle.write('\n')
