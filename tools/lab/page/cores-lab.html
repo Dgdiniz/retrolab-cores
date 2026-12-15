@@ -1,29 +1,59 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Cores lab</title>
+<title>Laboratório de cores</title>
 <style>
-body { margin: 0; padding: 8px; background: #111; color: #ddd; font: 13px monospace; }
-.row { display: flex; gap: 12px; align-items: flex-start; }
-.pane { width: 512px; }
-.box { position: relative; width: 512px; height: 448px; background: #000; }
-canvas { width: 100%; height: 100%; image-rendering: pixelated; }
-#log { white-space: pre-wrap; padding: 6px 0; max-height: 300px; overflow: auto; }
-button { font: inherit; }
+body { margin: 0; padding: 10px; background: #111; color: #ddd; font: 13px/1.5 system-ui, sans-serif; }
+h1 { font-size: 15px; margin: 0 0 6px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.bar label { display: inline-flex; gap: 6px; align-items: center; }
+.row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.pane-title { margin-bottom: 4px; color: #9ab; }
+.box { position: relative; height: 480px; width: 640px; background: #000; }
+.box canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }
+.box:fullscreen { width: 100vw; height: 100vh; }
+#stats { font: 12px monospace; white-space: pre-wrap; margin: 8px 0; color: #9f9; min-height: 3.2em; }
+#log { font: 12px monospace; white-space: pre-wrap; padding: 6px 0; max-height: 220px; overflow: auto; color: #aaa; }
+button, select, input { font: inherit; }
+button { padding: 3px 10px; }
+.keys { color: #999; font-size: 12px; }
+.hint { color: #999; }
 </style>
 </head>
 <body>
-<div>
-  <button id="hosted-go">Hosted: start</button>
-  <button id="hosted-stop">Hosted: stop</button>
-  <button id="today-go">Today's package: start</button>
-  <select id="shader"></select>
-  <span>keys: arrows, Z = B, X = A, Enter = Start, Shift = Select</span>
+<h1>Laboratório de cores — página local, fora do site</h1>
+<div class="bar">
+  <label>Core <select id="core"></select></label>
+  <label>Jogo <input id="game" type="file" multiple></label>
+  <label id="bios-label">BIOS (opcional) <input id="bios" type="file" multiple></label>
+  <span id="chosen" class="hint">nenhum jogo escolhido: roda o programa de teste do NES</span>
 </div>
+<div class="bar">
+  <button id="hosted-go">▶ Jogar (core com a nossa cola)</button>
+  <button id="hosted-stop">■ Parar</button>
+  <button id="hosted-reset">Reiniciar o jogo</button>
+  <button id="state-save">Salvar estado (F5)</button>
+  <button id="state-load">Carregar estado (F8)</button>
+  <button id="fullscreen">Tela cheia</button>
+  <label>Shader <select id="shader"></select></label>
+  <label><input id="mute" type="checkbox"> sem som</label>
+  <button id="today-go">▶ Pacote de hoje, ao lado</button>
+</div>
+<div class="keys">
+  Teclado: setas · Z = B · X = A · A = Y · S = X · Q = L · W = R · Enter = Start · Shift = Select.
+  Controle: o primeiro controle ligado é o jogador 1, o segundo é o jogador 2 (aperte um botão para o navegador enxergá-lo).
+</div>
+<div id="stats"></div>
 <div class="row">
-  <div class="pane"><div>hosted (our frontend code)</div><div class="box"><canvas id="hosted"></canvas></div></div>
-  <div class="pane"><div>today's package (RetroArch)</div><div class="box" id="today-box"><canvas id="today"></canvas></div></div>
+  <div class="pane">
+    <div class="pane-title">com a nossa cola (sem o RetroArch)</div>
+    <div class="box" id="hosted-box"><canvas id="hosted"></canvas></div>
+  </div>
+  <div class="pane">
+    <div class="pane-title">pacote de hoje (com o RetroArch)</div>
+    <div class="box" id="today-box"><canvas id="today"></canvas></div>
+  </div>
 </div>
 <div id="log"></div>
 <script type="module" src="/cores-lab/main.ts"></script>

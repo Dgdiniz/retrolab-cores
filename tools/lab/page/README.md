@@ -8,3 +8,11 @@ repository ignores. It is kept here so the trials can be repeated; it is not
 part of what this repository publishes.
 
 `run_lab.mjs`, one folder up, drives it in a headless browser.
+
+`pick_game.mjs` drives it as a person would: it chooses a core and a game
+file, presses play and reads the page's numbers. A person plays on the same
+page with a game of their own, a keyboard or a controller.
+
+`check_site.mjs` is not about this page: it opens the application itself as a
+visitor with no account, adds a game, starts it, and reports where the core
+came from and what the browser kept of it.
