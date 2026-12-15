@@ -34,7 +34,7 @@ What the state left out, and is kept here:
    keeps them in one copy inside the running program
    (save_sound_buffer), which serves a state taken and loaded straight
    back; a state loaded some frames later, or in another program, needs
-   them with it. They are 144 bytes a buffer.
+   them with it. They are about 140 bytes a buffer.
 5. The cartridge's save memory. A frame run on a wrong guess may write it,
    and a load did not take the write back. Shining Force II.
 6. The polling detection of the two processors, used with the CD
