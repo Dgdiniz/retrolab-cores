@@ -62,6 +62,18 @@ write the lock:
 
     python3 tools/build/build_core.py fceumm --record
 
+## On GitHub
+
+The same command runs on GitHub Actions (`.github/workflows/build-cores.yml`)
+whenever a manifest, a patch or the build tools change, and by hand from the
+Actions tab, for one core or for all. Each core builds in a job of its own on
+a standard Linux machine, with the Emscripten version the locks name. A build
+runs the core's own makefiles, so the job holds no secret and its token can
+only read. The run's summary gives, for each core, the build id, the SHA-256
+of the module, the checks, and the time, memory and disk the build took; the
+run keeps the artifact (the module, the report and the sources) for as long
+as GitHub keeps a run's files.
+
 ## What is not here
 
 No game, no BIOS and no core's source: sources are fetched from the

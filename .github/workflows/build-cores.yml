@@ -1,0 +1,125 @@
+# Builds the cores with the same command as on a computer
+# (tools/build/build_core.py) and keeps what each build made: the module,
+# its report, the test results and the source archives it was built from.
+#
+# A build runs the core's own makefiles and scripts. The job therefore holds
+# no secret, and its token may only read: the build uses it to fetch source
+# archives and to ask how far a mirror is from its original. Checkouts keep
+# no credentials in the working tree.
+name: Build cores
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cores/**'
+      - 'patches/**'
+      - 'tools/build/**'
+      - '.github/workflows/build-cores.yml'
+  workflow_dispatch:
+    inputs:
+      core:
+        description: A core id (a folder under cores/), or all
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-cores-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Emscripten tools: emsdk at a fixed commit, the compiler version the
+  # locks name, and the Node.js the checks run on.
+  EMSDK_COMMIT: f98ae68904e603f0f9fd91e6b50564274e43b843
+  EMSCRIPTEN_VERSION: 3.1.74
+  EMSDK_NODE: node-22.16.0-64bit
+  PYYAML_VERSION: 6.0.2
+
+jobs:
+  cores:
+    name: Which cores
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pick
+        env:
+          WANTED: ${{ inputs.core || 'all' }}
+        run: |
+          if [ "$WANTED" = all ]; then
+            list=$(ls cores | jq -R . | jq -cs .)
+          elif [ -f "cores/$WANTED/manifest.yaml" ]; then
+            list=$(jq -cn --arg id "$WANTED" '[$id]')
+          else
+            echo "no core named $WANTED under cores/" >&2
+            exit 1
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.core }}
+    needs: cores
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ${{ fromJson(needs.cores.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: retrolab-cores
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Dgdiniz/libretrolab
+          path: libretrolab
+          # The build names the host by the last commit that changed it.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: emsdk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: emsdk
+          key: emsdk-${{ env.EMSDK_COMMIT }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.EMSDK_NODE }}
+      - name: Emscripten tools
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet https://github.com/emscripten-core/emsdk.git emsdk
+          git -C emsdk checkout --quiet "$EMSDK_COMMIT"
+          emsdk/emsdk install "$EMSCRIPTEN_VERSION" "$EMSDK_NODE"
+      - name: Python packages
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "pyyaml==$PYYAML_VERSION"
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE: ${{ matrix.core }}
+        run: |
+          emsdk/emsdk activate "$EMSCRIPTEN_VERSION" "$EMSDK_NODE" > /dev/null
+          source emsdk/emsdk_env.sh > /dev/null 2>&1
+          emcc --version | sed -n 1p
+          node --version
+          df --output=avail -B1 "$RUNNER_TEMP" | tail -1 > "$RUNNER_TEMP/free-before"
+          /usr/bin/time -v -o "$RUNNER_TEMP/time.txt" \
+            "$RUNNER_TEMP/venv/bin/python" retrolab-cores/tools/build/build_core.py "$CORE" \
+              --work "$RUNNER_TEMP/work" --host libretrolab --jobs "$(nproc)"
+
+      - name: Measure
+        if: always()
+        env:
+          CORE: ${{ matrix.core }}
+        run: python3 retrolab-cores/tools/build/measure_ci_build.py "$CORE" "$RUNNER_TEMP" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.core }}
+          path: ${{ runner.temp }}/work/out/${{ matrix.core }}
+          if-no-files-found: error
