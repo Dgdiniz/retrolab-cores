@@ -14,8 +14,9 @@ in.
   and commit (`origin`); the core's mirror, a fork of the original whose
   `retrolab` branch carries our changes, one commit each, and the commit of
   it to build (`mirror`); how the project's makefile or CMake files are
-  called, how the module is linked, the licence, and a game free to run when
-  there is one.
+  called, which Emscripten ports (libraries the compiler ships, such as
+  zlib) its sources include when they compile, how the module is linked, the
+  licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.

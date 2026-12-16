@@ -106,7 +106,7 @@ jobs:
           emsdk/emsdk activate "$EMSCRIPTEN_VERSION" "$EMSDK_NODE" > /dev/null
           source emsdk/emsdk_env.sh > /dev/null 2>&1
           emcc --version | sed -n 1p
-          node --version
+          echo "node $(node --version) at $(command -v node)"
           df --output=avail -B1 "$RUNNER_TEMP" | tail -1 > "$RUNNER_TEMP/free-before"
           /usr/bin/time -v -o "$RUNNER_TEMP/time.txt" \
             "$RUNNER_TEMP/venv/bin/python" retrolab-cores/tools/build/build_core.py "$CORE" \

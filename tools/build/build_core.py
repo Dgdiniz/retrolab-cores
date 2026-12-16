@@ -247,6 +247,13 @@ def main():
     named_archive = fetch_archive(origin['repository'], named, cache) if arguments.as_origin else archive
     source_time = commit_time_of(named_archive)
     compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
+    # Emscripten ships some libraries as ports, which the first build that
+    # names one fetches and builds into the compiler's cache. A core whose own
+    # sources include a port's headers when they compile names the port in its
+    # manifest, and a fresh toolchain builds it first: otherwise the build
+    # would work only where an earlier build had left the port in the cache.
+    for port in build.get('ports') or []:
+        run(['embuilder', 'build', port])
     compile_started = time.time()
     if system == 'make':
         command = ['emmake', 'make']
@@ -289,6 +296,8 @@ def main():
     built_with = [build.get('arguments'), build.get('link')]
     if system != 'make':
         built_with += [system, build.get('target')]
+    if build.get('ports'):
+        built_with += ['ports', sorted(build['ports'])]
     if arguments.as_origin:
         built_with += ['named', named, source_time]
     identity = hashlib.sha256(json.dumps([

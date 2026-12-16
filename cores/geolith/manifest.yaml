@@ -19,6 +19,7 @@ build:
   directory: libretro           # where the project keeps its libretro makefile
   arguments: [platform=emscripten, STATIC_LINKING=0, CC=emcc]
   library: libgeolith_libretro.a
+  ports: [zlib]                 # the CHD reader includes zlib.h when it compiles
   link: [-sUSE_ZLIB=1]
 
 license:
