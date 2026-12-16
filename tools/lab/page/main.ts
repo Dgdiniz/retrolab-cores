@@ -58,7 +58,11 @@ interface LabCore {
   bios: boolean
   /** What the BIOS picker says for this core; "BIOS (opcional)" when left out. */
   biosHint?: string
+  /** A core that draws with the graphics card: it is given a canvas of its own. */
+  gpu?: boolean
 }
+
+const PLAYSTATION_FILES = ['cue', 'chd', 'pbp', 'm3u', 'ccd', 'toc', 'exe', 'bin', 'img', 'iso']
 
 const CORES: LabCore[] = [
   {
@@ -94,6 +98,23 @@ const CORES: LabCore[] = [
     extensions: ['neo'],
     bios: true,
     biosHint: 'BIOS (required: aes.zip or neogeo.zip)',
+  },
+  {
+    id: 'mednafen_psx_hw',
+    label: 'PlayStation — Beetle PSX, drawn by the graphics card (GPU trial)',
+    module: '/cores-lab/assets/mednafen_psx_hw_rl.mjs',
+    extensions: PLAYSTATION_FILES,
+    bios: true,
+    biosHint: 'BIOS (required: scph5501.bin for a US game, scph5500 Japan, scph5502 Europe)',
+    gpu: true,
+  },
+  {
+    id: 'mednafen_psx',
+    label: 'PlayStation — Beetle PSX, drawn in software (to compare)',
+    module: '/cores-lab/assets/mednafen_psx_rl.mjs',
+    extensions: PLAYSTATION_FILES,
+    bios: true,
+    biosHint: 'BIOS (required: scph5501.bin for a US game, scph5500 Japan, scph5502 Europe)',
   },
 ]
 
@@ -245,6 +266,8 @@ const todayBox = document.getElementById('today-box')!
 let hosted: Hosted | null = null
 let hostedCore: LabCore = CORES[0]
 let hostedLoop = 0
+/** Whether the running loop feeds the sound service. */
+let hostedWithSound = false
 let anchor = 0
 const hostedStats = { frameMs: [] as number[], presentMs: [] as number[], framesPerCallback: [] as number[], dropped: 0, frames: 0 }
 const audio = new AudioService()
@@ -253,6 +276,195 @@ let glReady = false
 let savedState: Uint8Array | null = null
 
 const webgl = useWebGL(ref(hostedCanvas), () => ({ buffer: hosted!.memoryBuffer }) as WebAssembly.Memory)
+
+// ---- a core that draws with the graphics card -----------------------------------
+//
+// The core draws in a WebGL 2 context of its own, on a canvas of its own; the
+// host leaves each picture on that canvas at the picture's size. The page
+// takes it into the app's pipeline in one of two ways:
+//   copy:     the canvas is the source of the app's texture (texSubImage2D),
+//             a copy from one context to the other inside the browser;
+//   readback: the host reads the picture into the module's memory and the app
+//             uploads it as it does for a core that draws in software.
+type GpuPath = 'copy' | 'readback'
+let gpuPath: GpuPath = 'copy'
+let gpuCanvas: HTMLCanvasElement | null = null
+let appGl: WebGL2RenderingContext | null = null
+let appTexture: WebGLTexture | null = null
+let copySize = { width: 0, height: 0 }
+/** A picture was drawn since the last one went to the screen. */
+let freshSincePresent = false
+/**
+ * Wait for the card after each picture, so the time includes its work. The
+ * wait is a read of one pixel of the app's canvas: WebGL's finish() does not
+ * wait for the card in every browser (Chrome returns at once).
+ */
+let finishAfterDraw = false
+const syncPixel = new Uint8Array(4)
+const gpuStats = { copyMs: [] as number[], finishMs: [] as number[], mappedAt: 0, mappedFrames: 0 }
+/** A state kept every few seconds: what a game comes back from after its context is lost. */
+let recoveryState: Uint8Array | null = null
+let recoveryStateAt = 0
+let restoresHandled = 0
+let recovering = false
+const gpuBox = document.getElementById('gpu-box')
+
+/** The app's own texture, at the picture's size, filled from the core's canvas. */
+function copyCanvasToApp(width: number, height: number): void {
+  if (!appGl || !appTexture || width !== copySize.width || height !== copySize.height) {
+    // The app allocates its texture at this size, then the canvas fills it.
+    webgl.uploadFrame(new Uint8ClampedArray(width * height * 4), width, height)
+    appGl = hostedCanvas.getContext('webgl2')
+    appTexture = appGl!.getParameter(appGl!.TEXTURE_BINDING_2D) as WebGLTexture
+    copySize = { width, height }
+  }
+  const gl = appGl!
+  const start = performance.now()
+  gl.activeTexture(gl.TEXTURE0)
+  gl.bindTexture(gl.TEXTURE_2D, appTexture)
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, gpuCanvas!)
+  gpuStats.copyMs.push(performance.now() - start)
+  if (gpuStats.copyMs.length > 20000) gpuStats.copyMs.splice(0, 10000)
+}
+
+function gpuRenderer(): string {
+  const gl = gpuCanvas?.getContext('webgl2')
+  if (!gl) return 'none'
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))
+}
+
+function setGpuPath(path: GpuPath): void {
+  gpuPath = path
+  hosted?.setGpuReadback(path === 'readback')
+  copySize = { width: 0, height: 0 }
+}
+
+/** The browser takes the core's context away, and gives it back a second later. */
+function loseGpuContext(): boolean {
+  const lose = gpuCanvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+  if (!lose) return false
+  lose.loseContext()
+  log('the core\'s context was taken away; the browser gives it back in a second')
+  window.setTimeout(() => lose.restoreContext(), 1000)
+  return true
+}
+
+/**
+ * A core that cannot rebuild what it had on the card after a loss comes back
+ * by loading its game again and the last state kept.
+ */
+async function recoverAfterLoss(): Promise<void> {
+  if (recovering || !hosted) return
+  recovering = true
+  const started = performance.now()
+  const state = recoveryState
+  const wasRunning = hostedLoop !== 0
+  const sound = hostedWithSound
+  try {
+    await hostedBoot({ coreId: hostedCore.id, game: copyOfChosen(), bios: biosFiles })
+    const loaded = state ? hosted!.loadState(state) : false
+    log(`came back from the lost context in ${(performance.now() - started).toFixed(0)} ms: game loaded again, ${loaded ? `state of ${((performance.now() - recoveryStateAt) / 1000).toFixed(1)} s ago loaded` : 'no state to load'}`)
+    if (wasRunning) await hostedStart(sound)
+  } finally {
+    recovering = false
+  }
+}
+
+const GPU_SCALES = ['1x(native)', '2x', '4x', '8x']
+const sleep = (ms: number) => new Promise((done) => window.setTimeout(done, ms))
+
+/**
+ * Measures, from the moment of the game a person is at, each way of taking
+ * the picture at each internal resolution: the state is saved, the core is
+ * started again at each resolution with that state, and each way runs a few
+ * seconds paced by the app's loop. The person's game comes back at the end.
+ */
+async function measureHere(secondsEach = 4): Promise<Record<string, unknown>> {
+  if (!hosted || !hostedCore.gpu || !chosen) throw new Error('play a game with the GPU trial core first')
+  const state = hosted.saveState() as Uint8Array
+  const scaleSelect = document.getElementById('gpu-scale') as HTMLSelectElement
+  const scaleBefore = scaleSelect.value
+  const pathBefore = gpuPath
+  const finishBefore = finishAfterDraw
+  const sound = hostedWithSound
+  const results: Record<string, unknown>[] = []
+  log('measuring: about a minute; the game comes back where it was')
+  try {
+    for (const scale of GPU_SCALES) {
+      scaleSelect.value = scale
+      await hostedBoot({ coreId: hostedCore.id, game: copyOfChosen(), bios: biosFiles })
+      if (!hosted!.loadState(state)) throw new Error(`the core refused the state at ${scale}`)
+      await hostedStart(false)
+      await sleep(1500)
+      for (const [path, finish] of [['copy', false], ['copy', true], ['readback', false], ['readback', true]] as const) {
+        setGpuPath(path)
+        finishAfterDraw = finish
+        resetStats()
+        gpuStats.copyMs.length = 0
+        gpuStats.finishMs.length = 0
+        const started = performance.now()
+        await sleep(secondsEach * 1000)
+        const seconds = (performance.now() - started) / 1000
+        const hostedNow = hostedReport()
+        const gpuNow = gpuReport()
+        const picture = hosted!.picture
+        results.push({
+          scale,
+          path,
+          waitForCard: finish,
+          picture: `${picture.width}x${picture.height}`,
+          framesPerSecond: Number(((hostedNow.frames as number) / seconds).toFixed(2)),
+          frameMs: hostedNow.frameMs,
+          presentMs: hostedNow.presentMs,
+          copyMs: gpuNow.copyMs,
+          finishMs: gpuNow.finishMs,
+          dropped: hostedNow.dropped,
+          callbacksWithTwoOrMore: hostedNow.callbacksWithTwoOrMore,
+          verticesKBPerFrame: Math.round((gpuNow.mappedBytesPerFrame as number) / 1024),
+        })
+        log(`  ${scale.padEnd(10)} ${path.padEnd(8)} ${finish ? 'waiting for the card' : '                    '} ${picture.width}x${picture.height}: ${(results.at(-1)!.framesPerSecond as number).toFixed(1)} frames/s`)
+      }
+      hostedStop()
+    }
+  } finally {
+    scaleSelect.value = scaleBefore
+    finishAfterDraw = finishBefore
+    await hostedBoot({ coreId: hostedCore.id, game: copyOfChosen(), bios: biosFiles })
+    hosted!.loadState(state)
+    setGpuPath(pathBefore)
+    if (gpuPathSelect) gpuPathSelect.value = pathBefore
+    await hostedStart(sound)
+  }
+  const measurement = {
+    when: new Date().toISOString(),
+    browser: navigator.userAgent,
+    renderer: gpuRenderer(),
+    devicePixelRatio: window.devicePixelRatio,
+    core: `${hosted!.info.library} ${hosted!.info.version}`,
+    game: chosen.name,
+    missingFunctions: hosted!.gpuMissingFunctions,
+    results,
+  }
+  lastMeasurement = measurement
+  offerDownload(measurement)
+  return measurement
+}
+
+let lastMeasurement: Record<string, unknown> | null = null
+
+/** The measurement as a file the person can send. */
+function offerDownload(measurement: Record<string, unknown>): void {
+  const link = document.getElementById('gpu-download') as HTMLAnchorElement | null
+  if (!link) return
+  const blob = new Blob([JSON.stringify(measurement, null, 2)], { type: 'application/json' })
+  if (link.href.startsWith('blob:')) URL.revokeObjectURL(link.href)
+  link.href = URL.createObjectURL(blob)
+  const browser = /Edg\//.test(navigator.userAgent) ? 'edge' : /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.test(navigator.userAgent) ? 'chrome' : 'safari'
+  link.download = `gpu-trial-${browser}.json`
+  link.style.display = ''
+  log(`measured: press "Download the measurements" (${link.download})`)
+}
 
 /** The few functions the app's sound service asks of a native core. */
 function soundSource(core: Hosted): RetroEmulatorAPI {
@@ -287,28 +499,54 @@ interface BootInput {
 async function hostedBoot(input: BootInput = {}): Promise<Record<string, unknown>> {
   hostedStop()
   hosted?.unload()
+  // The context of a core that is gone goes with it, instead of waiting to be
+  // collected: a browser keeps only so many contexts alive.
+  gpuCanvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
   hosted = null
   savedState = null
   hostedCore = CORES.find((core) => core.id === (input.coreId ?? 'fceumm')) ?? CORES[0]
   const { default: createModule } = await import(/* @vite-ignore */ hostedCore.module)
   const game = input.game ?? { name: 'rl-test.nes', bytes: await bytesOf('/cores-lab/assets/rl-test.nes.bin'), siblings: {} }
   const size = game.bytes.length
+  // A canvas belongs to the context made on it for life: a new one each time.
+  gpuCanvas = hostedCore.gpu ? document.createElement('canvas') : null
+  appTexture = null
+  copySize = { width: 0, height: 0 }
+  recoveryState = null
+  restoresHandled = 0
+  gpuStats.copyMs.length = 0
+  gpuStats.finishMs.length = 0
+  if (gpuBox) {
+    gpuBox.replaceChildren(...(gpuCanvas ? [gpuCanvas] : []))
+  }
+  const scale = (document.getElementById('gpu-scale') as HTMLSelectElement | null)?.value ?? '1x(native)'
   const started = performance.now()
   hosted = (await HostedCore.create(createModule, {
     game: game.bytes,
     name: game.name,
     siblings: game.siblings,
     files: input.bios ?? {},
+    options: hostedCore.gpu ? [['beetle_psx_hw_internal_resolution', scale]] : [],
+    gpuCanvas,
     moduleOptions: { print: (text: string) => console.log(`[${hostedCore.id}]`, text), printErr: (text: string) => console.warn(`[${hostedCore.id}]`, text) },
   })) as Hosted
   const bootMs = performance.now() - started
+  hosted.setGpuReadback(gpuPath === 'readback')
+  gpuStats.mappedAt = hosted.gpuMappedBytes
+  gpuStats.mappedFrames = 0
   const info = hosted.info
+  if (hostedCore.gpu) {
+    log(hosted.gpuActive
+      ? `the core draws with the graphics card: ${gpuRenderer()}, internal resolution ${scale}; ${hosted.gpuMissingFunctions.length} functions it asked for are not offered`
+      : 'the core was offered the graphics card and draws in software')
+  }
   // Once per canvas, as the app does: a second call would leave the texture's
   // recorded size describing a texture that no longer exists.
   if (!glReady) {
     webgl.initGL()
     glReady = true
   }
+  appGl = hostedCanvas.getContext('webgl2')
   followShape()
   if (audioReady) audio.setEmulator(soundSource(hosted))
   resetStats()
@@ -326,12 +564,26 @@ function followShape(): void {
 function present(): void {
   const picture = hosted!.picture
   if (picture.width === 0) return
-  webgl.uploadFrameFromPtr(picture.pointer, picture.length, picture.width, picture.height)
+  if (hosted!.gpuActive && gpuPath === 'copy') {
+    // A frame the core did not draw, or a context the browser took away,
+    // leaves the app's texture as it was.
+    if (freshSincePresent && !hosted!.gpuLost) copyCanvasToApp(picture.width, picture.height)
+  } else {
+    webgl.uploadFrameFromPtr(picture.pointer, picture.length, picture.width, picture.height)
+  }
+  freshSincePresent = false
   webgl.drawFrame()
+  if (finishAfterDraw && appGl) {
+    const start = performance.now()
+    appGl.readPixels(0, 0, 1, 1, appGl.RGBA, appGl.UNSIGNED_BYTE, syncPixel)
+    gpuStats.finishMs.push(performance.now() - start)
+    if (gpuStats.finishMs.length > 20000) gpuStats.finishMs.splice(0, 10000)
+  }
 }
 
 async function hostedStart(withSound: boolean): Promise<void> {
   if (!hosted || hostedLoop) return
+  hostedWithSound = withSound
   if (withSound && !audioReady) {
     await audio.init(soundSource(hosted))
     audioReady = true
@@ -349,8 +601,22 @@ async function hostedStart(withSound: boolean): Promise<void> {
       const start = performance.now()
       hosted!.runFrame()
       hostedStats.frameMs.push(performance.now() - start)
+      if (hosted!.picture.fresh) freshSincePresent = true
       if (withSound) audio.sendSamples()
       hostedStats.frames++
+      gpuStats.mappedFrames++
+    }
+    if (hostedCore.gpu && hosted!.gpuActive) {
+      // A context the browser gave back: the core comes back from the last state kept.
+      if (hosted!.gpuRestores > restoresHandled) {
+        restoresHandled = hosted!.gpuRestores
+        void recoverAfterLoss().catch(report)
+        return
+      }
+      if (!hosted!.gpuLost && now - recoveryStateAt > 2000) {
+        recoveryState = hosted!.saveState() as Uint8Array
+        recoveryStateAt = now
+      }
     }
     if (pacing.framesToRun > 0) {
       const start = performance.now()
@@ -478,6 +744,37 @@ window.setInterval(() => {
   if (buttons !== todayHeld) todayApply(buttons)
 }, 8)
 
+/** What the page measures of a core that draws with the graphics card. */
+function gpuReport(): Record<string, unknown> {
+  const mappedPerFrame = gpuStats.mappedFrames ? (hosted!.gpuMappedBytes - gpuStats.mappedAt) / gpuStats.mappedFrames : 0
+  return {
+    active: hosted!.gpuActive,
+    renderer: gpuRenderer(),
+    path: gpuPath,
+    copyMs: summarize(gpuStats.copyMs),
+    finishMs: summarize(gpuStats.finishMs),
+    mappedBytesPerFrame: mappedPerFrame,
+    lost: hosted!.gpuLost,
+    restores: hosted!.gpuRestores,
+    missingFunctions: hosted!.gpuMissingFunctions.length,
+  }
+}
+
+function gpuLine(): string {
+  if (!hosted!.gpuActive) return 'graphics card: not used, the core draws in software'
+  const r = gpuReport()
+  const copy = r.copyMs as ReturnType<typeof summarize>
+  const finish = r.finishMs as ReturnType<typeof summarize>
+  const recent = summarize(gpuStats.copyMs.slice(-600))
+  const recentFinish = summarize(gpuStats.finishMs.slice(-600))
+  return `graphics card: ${r.renderer} · picture taken by ${gpuPath === 'copy' ? 'copying the core\'s canvas' : 'reading it back into memory'}`
+    + (gpuPath === 'copy' && copy.count ? ` · the copy: ${recent.mean.toFixed(3)} ms on average, ${recent.p95.toFixed(3)} ms in the worst 5%` : '')
+    + (finish.count ? ` · waiting for the card after drawing: ${recentFinish.mean.toFixed(2)} ms, worst 5% ${recentFinish.p95.toFixed(2)} ms` : '')
+    + ` · vertices sent: ${((r.mappedBytesPerFrame as number) / 1024).toFixed(0)} KB a frame`
+    + (r.lost ? ' · CONTEXT LOST' : '')
+    + (r.restores ? ` · context given back ${r.restores} time(s)` : '')
+}
+
 // ---- what a person sees while playing ----------------------------------------
 
 const statsBox = document.getElementById('stats')!
@@ -504,6 +801,7 @@ window.setInterval(() => {
     + (health
       ? ` · sound: ${health.fillMs.toFixed(0)} ms queued, ${health.underrunsDelta} underruns, ${health.dropsDelta} drops, rate correction ${health.rateCorrectionPpm} ppm`
       : ' · sound: off')
+    + (hostedCore.gpu ? `\n${gpuLine()}` : '')
   if (hostedStats.frameMs.length > 20000) hostedStats.frameMs.splice(0, 10000)
   if (hostedStats.presentMs.length > 20000) hostedStats.presentMs.splice(0, 10000)
   if (hostedStats.framesPerCallback.length > 20000) hostedStats.framesPerCallback.splice(0, 10000)
@@ -518,6 +816,8 @@ const todayButton = document.getElementById('today-go') as HTMLButtonElement
 
 function showCoreChoice(): void {
   const core = selectedCore()
+  const bar = document.getElementById('gpu-bar')
+  if (bar) bar.style.display = core.gpu ? '' : 'none'
   biosLabel.style.display = core.bios ? '' : 'none'
   biosLabel.firstChild!.textContent = `${core.biosHint ?? 'BIOS (optional)'} `
   todayButton.disabled = !core.today
@@ -565,6 +865,24 @@ shaderSelect.append(new Option('none', ''))
 for (const key of Object.keys(SHADER_DEFS)) shaderSelect.append(new Option(key, key))
 shaderSelect.addEventListener('change', () => {
   webgl.setShader(shaderSelect.value ? SHADER_DEFS[shaderSelect.value as keyof typeof SHADER_DEFS] : null)
+})
+
+const gpuPathSelect = document.getElementById('gpu-path') as HTMLSelectElement | null
+gpuPathSelect?.addEventListener('change', () => setGpuPath(gpuPathSelect.value as GpuPath))
+const gpuFinishBox = document.getElementById('gpu-finish') as HTMLInputElement | null
+gpuFinishBox?.addEventListener('change', () => {
+  finishAfterDraw = gpuFinishBox.checked
+  gpuStats.finishMs.length = 0
+})
+const gpuShowBox = document.getElementById('gpu-show') as HTMLInputElement | null
+gpuShowBox?.addEventListener('change', () => {
+  if (gpuBox) gpuBox.style.display = gpuShowBox.checked ? '' : 'none'
+})
+document.getElementById('gpu-lose')?.addEventListener('click', () => {
+  if (!loseGpuContext()) log('no core context to take away')
+})
+document.getElementById('gpu-measure')?.addEventListener('click', () => {
+  measureHere().catch(report)
 })
 
 const muteBox = document.getElementById('mute') as HTMLInputElement
@@ -634,6 +952,20 @@ const lab = {
     return png ? Array.from(png) : null
   },
   unwrapState: (bytes: number[]) => Array.from(unwrapState(new Uint8Array(bytes)) as Uint8Array),
+  /** Boots a core with a game and BIOS files fetched from addresses the page can read. */
+  hostedBootWith: async (coreId: string, url: string, name: string, bios: Record<string, string>) => {
+    // Kept as a person's choice is, so a core that must load its game again finds it.
+    chosen = { name, bytes: await bytesOf(url), siblings: {} }
+    biosFiles = Object.fromEntries(await Promise.all(Object.entries(bios).map(async ([file, address]) => [file, await bytesOf(address)] as const)))
+    return hostedBoot({ coreId, game: copyOfChosen(), bios: biosFiles })
+  },
+  gpuReport,
+  setGpuPath,
+  setFinishAfterDraw: (on: boolean) => { finishAfterDraw = on; gpuStats.finishMs.length = 0 },
+  loseGpuContext,
+  gpuRecovering: () => recovering,
+  measureHere,
+  lastMeasurement: () => lastMeasurement,
   resetStats,
   sha256: (bytes: number[]) => sha256(new Uint8Array(bytes)),
   cores: () => CORES.map((core) => core.id),

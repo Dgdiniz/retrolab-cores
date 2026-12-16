@@ -40,6 +40,23 @@ button { padding: 3px 10px; }
   <label><input id="mute" type="checkbox"> mute</label>
   <button id="today-go">▶ Today's package, beside it</button>
 </div>
+<div class="bar" id="gpu-bar" style="display: none">
+  <label>Picture from the graphics card <select id="gpu-path">
+    <option value="copy">copy the core's canvas into the app (path b)</option>
+    <option value="readback">read it back into memory, upload as software</option>
+  </select></label>
+  <label>Internal resolution <select id="gpu-scale">
+    <option value="1x(native)">1x</option>
+    <option value="2x">2x</option>
+    <option value="4x">4x</option>
+    <option value="8x">8x</option>
+  </select></label>
+  <label><input id="gpu-finish" type="checkbox"> wait for the card after each picture (measures its work)</label>
+  <label><input id="gpu-show" type="checkbox"> show the core's own canvas</label>
+  <button id="gpu-lose">Take the core's context away</button>
+  <button id="gpu-measure">Measure here</button>
+  <a id="gpu-download" style="display: none">Download the measurements</a>
+</div>
 <div class="keys">
   Keyboard: arrows · Z = B · X = A · A = Y · S = X · Q = L · W = R · Enter = Start · Shift = Select.
   Controllers: the first one connected is player 1, the second is player 2 (press a button so the browser sees it).
@@ -53,6 +70,10 @@ button { padding: 3px 10px; }
   <div class="pane">
     <div class="pane-title">today's package (with RetroArch)</div>
     <div class="box" id="today-box"><canvas id="today"></canvas></div>
+  </div>
+  <div class="pane">
+    <div class="pane-title">the core's own canvas (graphics card cores)</div>
+    <div class="box" id="gpu-box" style="display: none"></div>
   </div>
 </div>
 <div id="log"></div>
