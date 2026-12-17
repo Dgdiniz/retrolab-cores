@@ -11,8 +11,8 @@ origin:
 mirror:
   repository: Dgdiniz/Genesis-Plus-GX
   branch: retrolab
-  commit: e897c967427039b220aa8bf8b8014342a97e9924
-  changes: 3
+  commit: 6ff7f5b79585289a2e06b1c411f305ef68c1face
+  changes: 5
 
 build:
   kind: hosted
