@@ -1,13 +1,20 @@
-# Atari 2600. Built from the original project's newest commit, not the one
-# today's package was built from: there what follows a loaded state does
-# not repeat, and the newest passes every check with no change of ours. A
-# mirror comes when there is a change of ours.
+# Atari 2600. Built from our mirror of the original project: the original's
+# newest commit, not the one today's package was built from (there what
+# follows a loaded state does not repeat), with our change on top, on the
+# mirror's retrolab branch: it reads a state in the layout the package's
+# build writes, so today's savestates open.
 id: stella2014
 systems: [atari2600]
 
 origin:
   repository: libretro/stella2014-libretro
   commit: 7d1361e407e63f29e52892655069e5fb4096e691
+
+mirror:
+  repository: Dgdiniz/stella2014-libretro
+  branch: retrolab
+  commit: 73a35d3dc8f830def5643c3d9410471d6cf945ab
+  changes: 1                    # our commits on top of the original's
 
 build:
   kind: hosted
