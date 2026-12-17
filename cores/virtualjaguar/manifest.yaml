@@ -1,0 +1,32 @@
+# Atari Jaguar. Built from our mirror of the original project: the original's
+# newest commit, on the mirror's retrolab branch. The original embeds the
+# Jaguar's boot ROMs and boots a cartridge through a high-level BIOS of its
+# own, so no system file is needed.
+id: virtualjaguar
+systems: [jaguar]
+
+origin:
+  repository: libretro/virtualjaguar-libretro
+  commit: 128e158ea460cdf0ff76b1341b7ff12f1bc6c78e
+
+mirror:
+  repository: Dgdiniz/virtualjaguar-libretro
+  branch: retrolab
+  commit: 128e158ea460cdf0ff76b1341b7ff12f1bc6c78e
+  changes: 0                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libvirtualjaguar_libretro.a
+  link: []
+
+# The repository is under the GNU GPL version 3, and the code of its own
+# states no license file by file; the 68000 core, from UAE, is under the GPL
+# 2 or later.
+license:
+  spdx: GPL-3.0-only AND GPL-2.0-or-later
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
