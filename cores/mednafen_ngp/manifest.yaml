@@ -1,0 +1,31 @@
+# Neo Geo Pocket, Neo Geo Pocket Color. Built from our mirror of the
+# original project: the original's newest commit (the package's, 139fe34,
+# with changes to the build and the options only), with our changes on top,
+# one commit each, on the mirror's retrolab branch. A state keeps the sound
+# output (each oscillator's last level, each buffer's position, filter and
+# held samples) and the Z80's interrupt line.
+id: mednafen_ngp
+systems: [neogeopocket]
+
+origin:
+  repository: libretro/beetle-ngp-libretro
+  commit: a50d5ac288a81f2104ddf43195a4efdd15c72227
+
+mirror:
+  repository: Dgdiniz/beetle-ngp-libretro
+  branch: retrolab
+  commit: ce988ecb1be33eba449bd4b83f74ad077a009871
+  changes: 2                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libmednafen_ngp_libretro.a
+  link: []
+
+license:
+  spdx: GPL-2.0-or-later
+
+# No game free to run is at hand yet: the build is checked, and the core is
+# tested by hand with local games.
+test: {}
