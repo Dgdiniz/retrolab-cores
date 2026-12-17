@@ -1,0 +1,23 @@
+# Atari 2600. Built from the original project's newest commit, not the one
+# today's package was built from: there what follows a loaded state does
+# not repeat, and the newest passes every check with no change of ours. A
+# mirror comes when there is a change of ours.
+id: stella2014
+systems: [atari2600]
+
+origin:
+  repository: libretro/stella2014-libretro
+  commit: 7d1361e407e63f29e52892655069e5fb4096e691
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libstella2014_libretro.a
+  link: []
+
+license:
+  spdx: GPL-2.0-only
+
+# No game free to run is at hand yet: the build is checked, and the core is
+# tested by hand with local games.
+test: {}
