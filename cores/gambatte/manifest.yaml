@@ -2,8 +2,10 @@
 # the original's commit with our change on top, on the mirror's retrolab
 # branch. Not the commit today's package was built from (May 2025): a state
 # left out the frame pacing of the libretro part and saved back other bytes
-# after a load, which the original fixed in December 2026. Our change keeps
-# the sound resampler in a plain state, as the original's link block does.
+# after a load, which the original fixed in December 2026. Our changes keep
+# in a plain state what the libretro part keeps between frames: the sound
+# resampler, as the original's link block does, and the turbo buttons'
+# counters.
 id: gambatte
 systems: [gb, gbc]
 
@@ -14,8 +16,8 @@ origin:
 mirror:
   repository: Dgdiniz/gambatte-libretro
   branch: retrolab
-  commit: bce2805d5f8c28cd8d28915e84cce79f08c47516
-  changes: 1                    # our commits on top of the original's
+  commit: a23d0dd7c2ef9ee7798755a3516a1c8379720fb6
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
@@ -27,6 +29,9 @@ build:
 license:
   spdx: GPL-2.0-only
 
-# No game free to run is at hand yet: the build is checked, and the core is
-# tested by hand with local games.
-test: {}
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_gb_testrom.py
+  name: rl-test.gb
+  late_port: 0                  # the test program reads the first controller only
