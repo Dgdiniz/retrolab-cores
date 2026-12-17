@@ -1,0 +1,53 @@
+# Mega Drive, Master System, 32X, Sega CD. Built from our mirror of the
+# original project: the original's commit with our changes on top, one
+# commit each, on the mirror's retrolab branch. Not the commit today's
+# package was built from (December 2024): that one keeps the addresses of
+# its memory handlers halved, which a WebAssembly function's number does
+# not survive, and asks for memory at a fixed address; the original fixed
+# both in November 2025. Our two changes keep in a state what a load left
+# out: the FM chip's slot mask and the output filters' memory.
+id: picodrive
+systems: [megadrive, mastersystem, sega32x, segacd]
+
+origin:
+  repository: libretro/picodrive
+  commit: dbdec263599e9aed2a845899ee7e2c32ee74ef0c
+  submodules:
+    - path: platform/libpicofe
+      repository: irixxxx/libpicofe
+      commit: 9ed5822606dd7ff20a782a882e8fd611cb53ba88
+    - path: cpu/cyclone
+      repository: irixxxx/cyclone68000
+      commit: 3ac7cf1bdeecb60e2414980e8dc72ff092f69769
+    - path: pico/sound/emu2413
+      repository: digital-sound-antiques/emu2413
+      commit: a2dfc20ff507e4fd075cd325620bcea655e2c1f7
+    - path: pico/cd/libchdr
+      repository: irixxxx/libchdr
+      commit: e62ac5995b1c7ef65ece35293914843b8ee57d49
+    - path: platform/common/dr_libs
+      repository: mackron/dr_libs
+      commit: dd762b861ecadf5ddd5fb03e9ca1db6707b54fbb
+
+mirror:
+  repository: Dgdiniz/picodrive
+  branch: retrolab
+  commit: 3abbeaa1627cbd5fab9185cfc363553e7bde6ded
+  changes: 2                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  makefile: Makefile.libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libpicodrive_libretro.a
+  link: []
+
+license:
+  spdx: LicenseRef-PicoDrive-non-commercial
+
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_md_testrom.py
+  name: rl-test.md
+  late_port: 0                  # the test program reads the first controller only
