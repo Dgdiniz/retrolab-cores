@@ -39,6 +39,9 @@ build:
 license:
   spdx: MPL-2.0 AND BSD-3-Clause
 
-# No game free to run is at hand: the build is checked, and the core is
-# tested by hand with local games (tools/lab).
-test: {}
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_gba_testrom.py
+  name: rl-test.gba
+  late_port: 0                  # the test program reads the first controller only

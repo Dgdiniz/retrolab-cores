@@ -28,6 +28,9 @@ license:
 # is set by the renderer): frames that are run again must be drawn too.
 draw_frames_run_again: true
 
-# No game free to run is at hand: the build is checked, and the core is
-# tested by hand with local games (tools/lab).
-test: {}
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_md_testrom.py
+  name: rl-test.md
+  late_port: 0                  # the test program reads the first controller only
