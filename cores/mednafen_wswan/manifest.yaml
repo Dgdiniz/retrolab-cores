@@ -2,8 +2,9 @@
 # project: the original's newest commit, which keeps in a state what the
 # package's commit left out (the sound's position, the presentation chain),
 # with our changes on top, one commit each, on the mirror's retrolab branch.
-# The cartridge clock starts from the frontend's calendar time, and the
-# unused end of the 60Hz audio stage is cleared before a state is saved.
+# The cartridge clock starts from the frontend's calendar time, the unused
+# end of the 60Hz audio stage is cleared before a state is saved, and the
+# patch the core makes to one game stays inside the cartridge image.
 id: mednafen_wswan
 systems: [wonderswan]
 
@@ -14,8 +15,8 @@ origin:
 mirror:
   repository: Dgdiniz/beetle-wswan-libretro
   branch: retrolab
-  commit: e900678e1a7b2533491ff7b66ceadf4c0e50fc46
-  changes: 2                    # our commits on top of the original's
+  commit: bab0a11436566d3d27e1e0aa908fb43d09d6970a
+  changes: 3                    # our commits on top of the original's
 
 build:
   kind: hosted
@@ -26,6 +27,7 @@ build:
 license:
   spdx: GPL-2.0-or-later
 
-# No game free to run is at hand yet: the build is checked, and the core is
-# tested by hand with local games.
-test: {}
+test:
+  generator: tests/roms/make_ws_testrom.py
+  name: rl-test.wsc
+  late_port: 0                  # the console has one player
