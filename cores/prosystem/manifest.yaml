@@ -1,0 +1,29 @@
+# Atari 7800. Built from our mirror of the original project: the original's
+# newest commit (which reads large cartridges and the POKEY better than the
+# package's), with our change on top, on the mirror's retrolab branch. A
+# state keeps the cycles a frame leaves to the next and the RIOT's timer.
+id: prosystem
+systems: [atari7800]
+
+origin:
+  repository: libretro/prosystem-libretro
+  commit: 8a88014287c7a01cd568067e5a557d0a2b2a051f
+
+mirror:
+  repository: Dgdiniz/prosystem-libretro
+  branch: retrolab
+  commit: a37aeddec6802a437788261065d1de1a2cc02b86
+  changes: 1                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libprosystem_libretro.a
+  link: []
+
+license:
+  spdx: GPL-2.0-or-later AND Zlib
+
+# No game free to run is at hand yet: the build is checked, and the core is
+# tested by hand with local games.
+test: {}
