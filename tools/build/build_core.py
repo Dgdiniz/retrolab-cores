@@ -247,6 +247,13 @@ def main():
     named_archive = fetch_archive(origin['repository'], named, cache) if arguments.as_origin else archive
     source_time = commit_time_of(named_archive)
     compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
+    # Emscripten adds what EMCC_CFLAGS holds to every compile and link: one
+    # left in the terminal would change a build in silence. The compiler
+    # options a core needs beyond its makefile's (build: compile:) are given
+    # this way, and only those.
+    compile_environment.pop('EMCC_CFLAGS', None)
+    if build.get('compile'):
+        compile_environment['EMCC_CFLAGS'] = ' '.join(build['compile'])
     # Emscripten ships some libraries as ports, which the first build that
     # names one fetches and builds into the compiler's cache. A core whose own
     # sources include a port's headers when they compile names the port in its
@@ -298,6 +305,8 @@ def main():
         built_with += [system, build.get('target')]
     if build.get('ports'):
         built_with += ['ports', sorted(build['ports'])]
+    if build.get('compile'):
+        built_with += ['compile', build['compile']]
     if arguments.as_origin:
         built_with += ['named', named, source_time]
     identity = hashlib.sha256(json.dumps([
@@ -310,6 +319,7 @@ def main():
     os.makedirs(out)
     module = os.path.join(out, '%s_rl.mjs' % arguments.core)
     link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
+    link_environment.pop('EMCC_CFLAGS', None)
     run([os.path.join(HERE, 'link_module.sh'), library, module] + list(build.get('link') or []), env=link_environment)
     wasm = module[:-4] + '.wasm'
 
@@ -374,6 +384,7 @@ def main():
         'source_date_epoch': source_time,
         'draw_frames_run_again': bool(manifest.get('draw_frames_run_again')),
         'arguments': build.get('arguments') or [],
+        'compile': build.get('compile') or [],
         'link': build.get('link') or [],
         'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
         'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},

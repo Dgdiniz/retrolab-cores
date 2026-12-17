@@ -15,7 +15,9 @@ in.
   `retrolab` branch carries our changes, one commit each, and the commit of
   it to build (`mirror`); how the project's makefile or CMake files are
   called, which Emscripten ports (libraries the compiler ships, such as
-  zlib) its sources include when they compile, how the module is linked, the
+  zlib) its sources include when they compile, compiler options the core
+  needs beyond its makefile's (given to every compile through `EMCC_CFLAGS`;
+  one set in the terminal is ignored), how the module is linked, the
   licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
