@@ -1,0 +1,22 @@
+# Odyssey 2, Videopac. Built from the original project's newest commit; a
+# mirror comes when there is a change of ours.
+id: o2em
+systems: [odyssey2]
+
+origin:
+  repository: libretro/libretro-o2em
+  commit: 14629e951febf3ff15d3ecb47cc8b4d010e8f535
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libo2em_libretro.a
+  link: []
+
+license:
+  spdx: Artistic-2.0
+
+# The core runs no cartridge without the console's own program (o2rom.bin),
+# which is not ours to put in a repository: the factory checks the build, and
+# the core is tested by hand with local games and that file.
+test: {}
