@@ -25,6 +25,7 @@ build:
 license:
   spdx: GPL-2.0-or-later
 
-# No game free to run is at hand yet: the build is checked, and the core is
-# tested by hand with local games.
-test: {}
+test:
+  generator: tests/roms/make_pce_testrom.py
+  name: rl-test.pce
+  late_port: 0                  # the test program reads the first controller only
