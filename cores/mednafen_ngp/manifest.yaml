@@ -27,6 +27,7 @@ build:
 license:
   spdx: GPL-2.0-or-later
 
-# No game free to run is at hand yet: the build is checked, and the core is
-# tested by hand with local games.
-test: {}
+test:
+  generator: tests/roms/make_ngp_testrom.py
+  name: rl-test.ngc
+  late_port: 0                  # the console has one player
