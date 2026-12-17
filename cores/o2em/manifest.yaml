@@ -1,5 +1,6 @@
-# Odyssey 2, Videopac. Built from the original project's newest commit; a
-# mirror comes when there is a change of ours.
+# Odyssey 2, Videopac. Built from the original project's newest commit; the
+# RetroLab package in use was built from 679d6fe. A mirror comes when there
+# is a change of ours.
 id: o2em
 systems: [odyssey2]
 
