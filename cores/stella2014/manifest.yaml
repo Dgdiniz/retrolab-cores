@@ -13,7 +13,11 @@ build:
   kind: hosted
   arguments: [platform=emscripten, STATIC_LINKING=0]
   library: libstella2014_libretro.a
-  link: []
+  # Loading a state the core cannot read throws a C++ exception, which the
+  # core catches to refuse the state. WebAssembly's own exceptions let it:
+  # without them the module aborts. A frame costs the same.
+  compile: [-fwasm-exceptions]
+  link: [-fwasm-exceptions]
 
 license:
   spdx: GPL-2.0-only
