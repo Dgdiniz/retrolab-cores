@@ -1,0 +1,30 @@
+# PC Engine, PC Engine CD (Beetle PCE). Built from our mirror of the original
+# project: the commit today's package was built from, with our change on
+# top, on the mirror's retrolab branch. The change keeps in a state what the
+# frames after a load count from: the sound buffers between frames, the
+# level each sound channel last wrote, and the cycles the frame left over.
+id: mednafen_pce
+systems: [pce, pcecd]
+
+origin:
+  repository: libretro/beetle-pce-libretro
+  commit: 9a301c0773c53702a882bbaa42ee9cbc6d523787
+
+mirror:
+  repository: Dgdiniz/beetle-pce-libretro
+  branch: retrolab
+  commit: 5dee66118a646c279445fc14c85af759c4828881
+  changes: 1                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libmednafen_pce_libretro.a
+  link: [-sUSE_ZLIB=1]
+
+license:
+  spdx: GPL-2.0-or-later
+
+# No game free to run is at hand yet: the build is checked, and the core is
+# tested by hand with local games.
+test: {}

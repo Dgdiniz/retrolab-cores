@@ -1,0 +1,26 @@
+# SNES. Built from the original project at the commit today's package was
+# built from; a mirror comes when there is a change of ours.
+id: snes9x
+systems: [snes]
+
+origin:
+  repository: libretro/snes9x
+  commit: 49f484569ff2aec7ff08e7598a97d6c9e6eae72d
+
+build:
+  kind: hosted
+  directory: libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libsnes9x_libretro.a
+  link: []
+
+license:
+  spdx: LicenseRef-Snes9x-non-commercial
+
+# When it skips drawing a frame the core skips work that sets flags of the
+# machine too: frames that are run again must be drawn.
+draw_frames_run_again: true
+
+# No game free to run is at hand yet: the build is checked, and the core is
+# tested by hand with local games.
+test: {}
