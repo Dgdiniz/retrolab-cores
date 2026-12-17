@@ -21,6 +21,9 @@ license:
 # machine too: frames that are run again must be drawn.
 draw_frames_run_again: true
 
-# No game free to run is at hand yet: the build is checked, and the core is
-# tested by hand with local games.
-test: {}
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_snes_testrom.py
+  name: rl-test.sfc
+  late_port: 0                  # the test program reads the first controller only
