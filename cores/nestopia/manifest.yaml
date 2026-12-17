@@ -1,0 +1,28 @@
+# NES. Built from the original project; a mirror comes when there is a
+# change of ours. Not the commit today's package was built from (April
+# 2025): the original has since fixed what a state left out (the turbo
+# counter's restore was inverted, and the sound and input of a frame
+# depended on more than the state), so a loaded state is the machine again.
+id: nestopia
+systems: [nes]
+
+origin:
+  repository: libretro/nestopia
+  commit: d071ee07c39b5501bb7de5122beae05e11649fc6
+
+build:
+  kind: hosted
+  directory: libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libnestopia_libretro.a
+  link: []
+
+license:
+  spdx: GPL-2.0-or-later
+
+# A game free to run: our own test program, written by a script in the
+# host's repository.
+test:
+  generator: tests/roms/make_nes_testrom.py
+  name: rl-test.nes
+  late_port: 0                  # the test program reads the first controller only
