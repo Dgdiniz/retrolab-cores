@@ -1,0 +1,36 @@
+# Amiga (PUAE). Built from our mirror of the original project: its newest
+# commit with our change on top, on the mirror's retrolab branch: five
+# libretro stubs are defined with the signatures their headers declare, which
+# the WebAssembly linker otherwise turns into a trap at the game's load.
+# Today's package was built from the EmulatorJS fork, whose own commits fix
+# the same calls the other way and build it with threads.
+#
+# Not yet in the app: two runs of the same game differ from the start, and the
+# core needs the host's keyboard and mouse, which the host does not give yet.
+id: puae
+systems: [amiga]
+
+origin:
+  repository: libretro/libretro-uae
+  commit: cf9ae8b26fdb9a8c81f49cb4cc2345df9e758c53
+
+mirror:
+  repository: Dgdiniz/libretro-uae
+  branch: retrolab
+  commit: aa42f2428918f1ecb8b495371c8e3921b16a6042
+  changes: 1                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  # Every source compiled, as for a desktop, and archived by the makefile.
+  arguments: [platform=emscripten, STATIC_LINKING=0, STATIC_LINKING_LINK=1]
+  library: puae_libretro_emscripten.a
+  # Its static data takes 74 MB, over the link's default.
+  link: [-sINITIAL_MEMORY=134217728]
+
+license:
+  spdx: GPL-2.0-or-later AND MIT
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
