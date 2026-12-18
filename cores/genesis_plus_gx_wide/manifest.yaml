@@ -1,7 +1,8 @@
 # Mega Drive, Master System, Game Gear, Sega CD, with the picture widened.
 # Built from our mirror of the original project: its newest commit with our
-# change on top, on the mirror's retrolab branch (the change made to Genesis
-# Plus GX, which applies to this variant as it is).
+# changes on top, on the mirror's retrolab branch (two of the changes made to
+# Genesis Plus GX, which apply to this variant as they are: what a rollback
+# needs in a state, and the cartridge's save memory in every state).
 id: genesis_plus_gx_wide
 systems: [megadrive, mastersystem, gamegear, segacd]
 
@@ -12,8 +13,8 @@ origin:
 mirror:
   repository: Dgdiniz/Genesis-Plus-GX-Wide
   branch: retrolab
-  commit: 5ea3aa2bf5e4e792826d0624b3a0a27a6128b38c
-  changes: 1                    # our commits on top of the original's
+  commit: 8bc260a6635ea13b9e9fc00013be3eb72fcdef69
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
