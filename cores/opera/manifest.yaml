@@ -29,9 +29,10 @@ build:
 
 # FreeDO's licence: the GNU LGPL with notes that take precedence, among them
 # that any commercial use of its sources is forbidden without its owners'
-# approval. libretro-common is under MIT.
+# approval. The open boot ROM the core embeds (trapexit's opera-boot) is under
+# the GNU GPL version 2; libretro-common is under MIT.
 license:
-  spdx: LicenseRef-FreeDO-LGPL-non-commercial AND MIT
+  spdx: LicenseRef-FreeDO-LGPL-non-commercial AND GPL-2.0-only AND MIT
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).
