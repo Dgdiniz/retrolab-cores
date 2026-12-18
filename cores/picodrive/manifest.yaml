@@ -8,8 +8,9 @@
 # the FM chip's slot mask, the output filters' memory, and everything else
 # the frames after a load read (the Z80's bus delay, the FM timers, the VDP
 # FIFO tables, the 32X's poll state and PWM, the save memory in rollback
-# states), so what follows a loaded state repeats; and a disc is read from
-# its file, where the original's content override let it come in memory.
+# states, the place of the CD's music stream), so what follows a loaded state
+# repeats; and a disc is read from its file, where the original's content
+# override let it come in memory.
 id: picodrive
 systems: [megadrive, mastersystem, sega32x, segacd]
 
@@ -36,8 +37,8 @@ origin:
 mirror:
   repository: Dgdiniz/picodrive
   branch: retrolab
-  commit: f283d9f81128bf0986303c6bb4834c2b14ed39e3
-  changes: 4                    # our commits on top of the original's
+  commit: 2cfda57a579bf83a61dedcdfbf9354de638b9ec7
+  changes: 5                    # our commits on top of the original's
 
 build:
   kind: hosted
