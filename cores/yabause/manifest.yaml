@@ -1,0 +1,31 @@
+# Saturn (Yabause). Built from the original project's newest commit, with
+# none of our changes: the libretro makefile builds it without threads when
+# told, and the core reads CHD images itself. Today's package was built from
+# the EmulatorJS fork at 7b612a6, on the original's commit of 20 Dec 2025
+# (65af22e); the original has since fixed CHD reads past a stored pregap and
+# the lead-out, and given 2048-, 2336- and 2324-byte sectors a raw layout.
+# Its states do not repeat what followed the save: the timing it carries from
+# one line to the next is written and read back otherwise, and some is not
+# written at all (the list is in its memory.c), so it runs here to play.
+id: yabause
+systems: [saturn]
+
+origin:
+  repository: libretro/yabause
+  commit: 80f30ebb54f5799b5eab577cef4fffb94c9f5ece
+
+build:
+  kind: hosted
+  directory: yabause/src/libretro   # where the project keeps its libretro makefile
+  arguments: [platform=emscripten, STATIC_LINKING=0, HAVE_THREADS=0]
+  library: yabause_libretro_emscripten.a
+  link: []
+
+# Yabause, its C68K 68000 included, is under the GNU GPL version 2 or later;
+# libretro-common under MIT.
+license:
+  spdx: GPL-2.0-or-later AND MIT
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
