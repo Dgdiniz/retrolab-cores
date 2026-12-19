@@ -1,0 +1,48 @@
+# DOS (DOSBox Pure). Built from our mirror of the libretro fork, which holds
+# the author's 1.0-preview8 as one commit, with three commits on top: the
+# change that gave the makefile its WebAssembly build, and the author's two
+# December fixes, with his authorship. Today's package was built from the
+# mirror's April commit, on the author's 1.0-preview5.
+#
+# The core runs DOS in a thread of its own and has no mode without one, so
+# the module is built with threads: the host is compiled and linked with
+# -pthread, and the module keeps workers ready for the DOS thread before the
+# game loads, since a thread the page has to start while the core waits for
+# it would never start. The 3Dfx card's threads, which start when a game asks
+# for the card, are kept off by the hosted core's options. Its workers load
+# the script from the address the page gives it (mainScriptUrlOrBlob): the
+# app imports a hosted script from an address made of its checked bytes,
+# which cannot be the base of the relative address the default would build
+# from import.meta.url.
+id: dosbox_pure
+systems: [dos]
+
+origin:
+  repository: libretro/dosbox-pure
+  commit: e39497e7c2a32c67c26e6598dd14f6d58c384bfd
+
+mirror:
+  repository: Dgdiniz/dosbox-pure
+  branch: retrolab
+  commit: 3ce9a535a8addcebc788d3ea9262a7e29c3e96d4
+  changes: 3                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  # The makefile names its Emscripten archive with a .bc suffix; it is an
+  # archive all the same, named here as one.
+  arguments: [platform=emscripten, OUTNAME=dosbox_pure_libretro_emscripten.a]
+  library: dosbox_pure_libretro_emscripten.a
+  # Emscripten builds that address only for a browser: the module does not
+  # run under Node, where no test of this core runs.
+  link: [-pthread, -sPTHREAD_POOL_SIZE=2, -sUSE_ES6_IMPORT_META=0, '-sENVIRONMENT=web,worker']
+
+# DOSBox and DOSBox Pure are under the GNU GPL version 2 or later; the sound
+# chips taken from MAME (SN76496, SAA1099) and the 3Dfx emulation under
+# BSD-3-Clause; libretro-common under MIT; a few pieces are public domain.
+license:
+  spdx: GPL-2.0-or-later AND BSD-3-Clause AND MIT
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
