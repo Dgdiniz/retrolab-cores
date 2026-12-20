@@ -1,11 +1,16 @@
-# SNES. Built from the original project at the commit today's package was
-# built from; a mirror comes when there is a change of ours.
+# SNES. Built from the Snes9x project's own repository, which keeps the
+# libretro port in its libretro/ folder. libretro's copy left it in Aug 2024
+# and later replaced whole parts with Snes9x 2010's; its clock for the
+# SPC7110 and S-RTC cartridges then advanced once a line instead of once a
+# frame, and Tengai Makyou Zero no longer starts. This one plays as the
+# package's commit did, and the states of either open in the other. A
+# mirror comes when there is a change of ours.
 id: snes9x
 systems: [snes]
 
 origin:
-  repository: libretro/snes9x
-  commit: 49f484569ff2aec7ff08e7598a97d6c9e6eae72d
+  repository: snes9xgit/snes9x
+  commit: e466fef5b122825090097eb78370638d554fd492
 
 build:
   kind: hosted
@@ -17,8 +22,9 @@ build:
 license:
   spdx: LicenseRef-Snes9x-non-commercial
 
-# When it skips drawing a frame the core skips work that sets flags of the
-# machine too: frames that are run again must be drawn.
+# A frame the core does not draw leaves set a flag that only drawing clears
+# (the renderer's note to work the clip windows out again), and a state holds
+# that flag: frames that are run again must be drawn.
 draw_frames_run_again: true
 
 # A game free to run: our own test program, written by a script in the
