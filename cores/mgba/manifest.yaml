@@ -6,12 +6,12 @@ systems: [gba, gb, gbc]
 
 origin:
   repository: mgba-emu/mgba
-  commit: bd002408a90c1cdeb81c9a9020441ed5fbe16ec6
+  commit: d1ffd5840ab672d51bdbb772d28f761222cfead9
 
 mirror:
   repository: Dgdiniz/mgba
   branch: retrolab
-  commit: 295ad74bfd601292a899bbba9f40f92982f0599b
+  commit: f711147bef81b1a447e5c9ae46946f5b9b6ec4ee
   changes: 6
 
 build:
