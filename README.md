@@ -26,6 +26,8 @@ in.
   mirror yet, one file each, applied in order, opening with what it
   changes, why, and how that was measured. None does today: every change is
   a commit on a mirror.
+- `packages/` holds our changes to the two cores RetroLab serves as
+  packages built by hand, not by this factory: Flycast and PCSX2.
 - `tools/build/` builds: `build_core.py` is the one command;
   `gather_objects.sh` stands where a makefile would link; `link_module.sh`
   links a core with the host.
@@ -85,7 +87,7 @@ measures.
 
 ## Licence
 
-MIT (`LICENSE`), except any file under `patches/`: each one changes the code
-of the core it is named after and is under that core's licence, which the
-core's manifest names. Our commits on each mirror are under the licence of
-that core too.
+MIT (`LICENSE`), except any file under `patches/` and `packages/`: each one
+changes the code of the core it is named after and is under that core's
+licence, which the core's manifest (or `packages/README.md`) names. Our
+commits on each mirror are under the licence of that core too.

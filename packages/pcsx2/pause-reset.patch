@@ -1,0 +1,77 @@
+diff --git a/pcsx2-wasm/CMakeLists.txt b/pcsx2-wasm/CMakeLists.txt
+index 266fc148d..c09c236ec 100644
+--- a/pcsx2-wasm/CMakeLists.txt
++++ b/pcsx2-wasm/CMakeLists.txt
+@@ -56,6 +56,9 @@ set(PCSX2_WASM_EXPORTS
+ 	_pcsx2web_boot
+ 	_pcsx2web_stop
+ 	_pcsx2web_state
++	_pcsx2web_set_paused
++	_pcsx2web_paused
++	_pcsx2web_reset
+ 	_pcsx2web_speed
+ 	_pcsx2web_vps
+ 	_pcsx2web_thread_usage
+diff --git a/pcsx2-wasm/Main.cpp b/pcsx2-wasm/Main.cpp
+index 1861b81aa..4ddfbeab1 100644
+--- a/pcsx2-wasm/Main.cpp
++++ b/pcsx2-wasm/Main.cpp
+@@ -2145,6 +2145,42 @@ EMSCRIPTEN_KEEPALIVE int pcsx2web_state(void)
+ 	return s_state.load(std::memory_order_acquire);
+ }
+ 
++/// Pauses (1) or resumes (0) the VM at the CPU thread's next pause point. A paused VM still runs queued work
++/// (save states, disc changes) and still honours pcsx2web_stop(). A request that finds the VM neither running
++/// nor paused (still booting, resetting or stopping) is dropped, so the host sends it again once
++/// pcsx2web_state() reads running. 0 if queued, -1 if no VM is starting or running.
++EMSCRIPTEN_KEEPALIVE int pcsx2web_set_paused(int paused)
++{
++	const int state = s_state.load(std::memory_order_acquire);
++	if (state != WEB_STATE_STARTING && state != WEB_STATE_RUNNING)
++		return -1;
++	Host::RunOnCPUThread([paused]() {
++		const VMState vm_state = VMManager::GetState();
++		if (paused ? vm_state == VMState::Running : vm_state == VMState::Paused)
++			VMManager::SetPaused(paused != 0);
++	});
++	return 0;
++}
++
++/// 1 while the VM is paused, 0 otherwise.
++EMSCRIPTEN_KEEPALIVE int pcsx2web_paused(void)
++{
++	return VMManager::GetState() == VMState::Paused ? 1 : 0;
++}
++
++/// Presses the console's reset button: the running (or paused) VM restarts its disc, at the CPU thread's next
++/// pause point. 0 if queued, -1 if no VM is running.
++EMSCRIPTEN_KEEPALIVE int pcsx2web_reset(void)
++{
++	if (s_state.load(std::memory_order_acquire) != WEB_STATE_RUNNING)
++		return -1;
++	Host::RunOnCPUThread([]() {
++		if (VMManager::HasValidVM())
++			VMManager::Reset();
++	});
++	return 0;
++}
++
+ EMSCRIPTEN_KEEPALIVE float pcsx2web_speed(void)
+ {
+ 	return s_speed.load(std::memory_order_relaxed);
+@@ -2278,11 +2314,12 @@ EMSCRIPTEN_KEEPALIVE void pcsx2web_set_crisp(int crisp)
+ 	s_crisp_request.store(crisp ? 1 : 0, std::memory_order_release);
+ }
+ 
+-/// The internal resolution: 1 (native, as the PS2 draws) or 2 (twice the lines), applied at the next vsync or boot.
+-/// Other values are ignored.
++/// The internal resolution: 1 (native, as the PS2 draws) up to 4 (four times the lines), applied at the next vsync
++/// or boot. Other values are ignored. The GS still clamps it to the adapter's largest texture and to its memory
++/// budget (GSClampUpscaleMultiplier).
+ EMSCRIPTEN_KEEPALIVE void pcsx2web_set_upscale(int multiplier)
+ {
+-	if (multiplier == 1 || multiplier == 2)
++	if (multiplier >= 1 && multiplier <= 4)
+ 		s_upscale_request.store(multiplier, std::memory_order_release);
+ }
+ 
