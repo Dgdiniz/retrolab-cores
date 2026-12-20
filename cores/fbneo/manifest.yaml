@@ -1,22 +1,24 @@
 # Arcade and Neo Geo (FinalBurn Neo). Built from our mirror of the original
-# project: the commit today's package was built from, not the original's
-# newest (which also fails the determinism test, and whose state layout
-# changed, so it refuses the package's states), with our change on top, on
-# the mirror's retrolab branch: a state holds what a frame after a load reads
-# (the sound chips' resamplers, the YM2203's derived fields, the CPS sprite
-# lists and palette, the EEPROM), after every other area, so the package's
-# states still load.
+# project: the original's newest commit with our change on top, on the
+# mirror's retrolab branch. A state keeps what a frame after a load reads and
+# the original leaves out (the YM2203's and the YM3812's resamplers, the
+# phase steps and SSG-EG flags the YM2203's post-load sets back), and the
+# EEPROM's contents in every context, so that a state has one layout wherever
+# it was taken (a load puts them back only within the same run); and an OPN
+# sound chip no longer turns into a YM2612 at its first SSG-EG release. A
+# state of an earlier build, or of the package, stops or crashes this one,
+# so the app hands it only the states of its own build.
 id: fbneo
 systems: [arcade, neogeo]
 
 origin:
   repository: libretro/FBNeo
-  commit: 922fb2c9d7541b3554f7e5364a6072da241a9837
+  commit: b59dfeaced5f1e5f20c7ce3dbc3d063361fab7a6
 
 mirror:
   repository: Dgdiniz/FBNeo
   branch: retrolab
-  commit: c3ca4e0019ba7e19877fddea9b81328a78140692
+  commit: afee8d4488fd141c3dc81d9e617a87cba5b29046
   changes: 1                    # our commits on top of the original's
 
 build:
@@ -25,7 +27,7 @@ build:
   arguments: [platform=emscripten, STATIC_LINKING=0]
   library: libfbneo_libretro.a
   ports: [zlib]                    # on this platform the makefile takes zlib from the toolchain
-  # The core takes about 62 MB before a game loads.
+  # The core takes about 74 MB before a game loads.
   link: [-sUSE_ZLIB=1, -sINITIAL_MEMORY=134217728]
 
 # FinalBurn Neo's own licence (no sale, no profit, changes published), the

@@ -1,5 +1,7 @@
 {
   "imports": [
+    "a.A",
+    "a.B",
     "a.a",
     "a.b",
     "a.c",
@@ -22,8 +24,11 @@
     "a.t",
     "a.u",
     "a.v",
-    "a.w"
+    "a.w",
+    "a.x",
+    "a.y",
+    "a.z"
   ],
-  "source": "1cbe762a579bf0d6f03b7b2ecd4153c0a1747288e192b642466d1ac001ee4c8a",
+  "source": "1f5ba9f759396dfcf05d327667801c624ceceba79e78b20ab6b594915b964118",
   "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)"
 }
