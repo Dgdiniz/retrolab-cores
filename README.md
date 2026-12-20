@@ -33,6 +33,9 @@ in.
   links a core with the host.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
+- `tools/update/` is the part of keeping the cores current that only reads:
+  `upstream_report.py` asks GitHub how many commits each original's default
+  branch holds beyond the commit we build, and from when.
 - `tools/lab/` is for trying a built core by hand: a local page to play on
   and a match of two players through a netplay engine (these two run only
   inside the RetroLab application, whose code is not public), a tool that
