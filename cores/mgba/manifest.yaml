@@ -11,8 +11,8 @@ origin:
 mirror:
   repository: Dgdiniz/mgba
   branch: retrolab
-  commit: 9d4947aafd16ffc61f191e7dd769a7d247546320
-  changes: 1
+  commit: bbb3b1672b1ef3f9211a4f9ba11dd09d2cf1c6fc
+  changes: 2
 
 build:
   kind: hosted
