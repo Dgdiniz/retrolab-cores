@@ -10,12 +10,12 @@ systems: [jaguar]
 
 origin:
   repository: libretro/virtualjaguar-libretro
-  commit: 128e158ea460cdf0ff76b1341b7ff12f1bc6c78e
+  commit: f0f6e0e0f82cecb9ec1157ec60a22492a23e7fcb
 
 mirror:
   repository: Dgdiniz/virtualjaguar-libretro
   branch: retrolab
-  commit: b7964eb00b80885aba03bf52d9c392e646560c5f
+  commit: 2fdced09c82427a1aa6c81f2c3caad124c63bb32
   changes: 2                    # our commits on top of the original's
 
 build:
