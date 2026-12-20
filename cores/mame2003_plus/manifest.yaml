@@ -11,12 +11,12 @@ systems: [arcade]
 
 origin:
   repository: libretro/mame2003-plus-libretro
-  commit: 862840471fcc0ad964246cc4b7159a69c3cdcc3c
+  commit: d4b36973561f5b29092f53f4ee3a9232749fba2f
 
 mirror:
   repository: Dgdiniz/mame2003-plus-libretro
   branch: retrolab
-  commit: 24b08d39a1cd92ae14c582b7f3dd364838236e3d
+  commit: 4e60a0eaef443f547b0dd38cd8f96cca9d540c08
   changes: 1                    # our commits on top of the original's
 
 build:
