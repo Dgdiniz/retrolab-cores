@@ -13,11 +13,11 @@
     "a.k",
     "a.l"
   ],
-  "source": "083c3b3f53a3f2fe846719b944c8c35c948057cac03b8afe0c980322a8070e07",
-  "source:cpu/cyclone": "46368968d72556b50249b2d6584f24b21d6a25dfa9ab6cabf195726b253803cf",
+  "source": "0830b103546c03ed8536c96034da0309ebd18a6868be9ef4f6c7427678e057f5",
+  "source:cpu/cyclone": "07320d499d8551b3478768088740bf010b0acc8a64a641a8454fc3ea0b7e84f0",
   "source:pico/cd/libchdr": "c2dfb6022858bd41db0b2f32d0a624e24a0fde937deea3d35182876baa2cb07c",
-  "source:pico/sound/emu2413": "e5f4e871789a94dbec60aba9fe9b8a843824f433b0163cdf87c94a9833517c4f",
+  "source:pico/sound/emu2413": "0e59d04722eee72471f8a8e660a51ae5427e97dc8791c156ece42c5d1e6369e6",
   "source:platform/common/dr_libs": "7412af515c7c950e22913748ca41f2ed2c76768571e3fee30633d8e79d83be88",
-  "source:platform/libpicofe": "a066ccb611ab08cb3b0749e1e5319e8b349e2ad489dbcc7e198c4b3f1f86ca1e",
+  "source:platform/libpicofe": "881be30e8cc9006ac607570dc3bdb563a36bb57933a232b7341696bd5532fdfe",
   "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)"
 }

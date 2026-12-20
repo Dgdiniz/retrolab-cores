@@ -1,32 +1,37 @@
 # Mega Drive, Master System, 32X, Sega CD. Built from our mirror of the
-# original project: the original's commit with our changes on top, one
-# commit each, on the mirror's retrolab branch. Not the commit today's
-# package was built from (December 2024): that one keeps the addresses of
-# its memory handlers halved, which a WebAssembly function's number does
-# not survive, and asks for memory at a fixed address; the original fixed
-# both in November 2025. Our changes keep in a state what a load left out:
-# the FM chip's slot mask, the output filters' memory, and everything else
-# the frames after a load read (the Z80's bus delay, the FM timers, the VDP
-# FIFO tables, the 32X's poll state and PWM, the save memory in rollback
-# states, the place of the CD's music stream), so what follows a loaded state
-# repeats; and a disc is read from its file, where the original's content
+# original project (notaz/picodrive): the original's commit, then six
+# commits of libretro's copy of it that the original lacks, then our
+# changes, one commit each, on the mirror's retrolab branch. From libretro's
+# copy: the fix of the WebAssembly build, without which no game loads (the
+# original keeps the addresses of its memory handlers halved, which a
+# WebAssembly function's number does not survive, and asks for memory at a
+# fixed address); the mirroring of a cartridge smaller than 4 MB across the
+# cartridge space, so that the 68000 core the browser build uses has memory
+# to fetch from at every address of it; and what the core tells a frontend
+# of its memory: a map of the Master System's and the Game Gear's memory,
+# the Sega CD's Word RAM, the 32X's SDRAM, and the size of the video memory
+# and of the palette. Our changes keep in a state what a load leaves out
+# (the FM chip's slot mask, the output filters' memory, the DAC's panning
+# and last samples, the 32X's poll state, timers and PWM, the save memory in
+# rollback states, the place of the CD's music stream), so what follows a
+# loaded state repeats; and a disc is read from its file, where the content
 # override let it come in memory.
 id: picodrive
 systems: [megadrive, mastersystem, sega32x, segacd]
 
 origin:
-  repository: libretro/picodrive
-  commit: dbdec263599e9aed2a845899ee7e2c32ee74ef0c
+  repository: notaz/picodrive
+  commit: 91a378c503e3ae7fa1966b19b55b18f234b98f60
   submodules:
     - path: platform/libpicofe
       repository: irixxxx/libpicofe
-      commit: 9ed5822606dd7ff20a782a882e8fd611cb53ba88
+      commit: 2e219085fb151870a96ec4c5da26c65c28ad6753
     - path: cpu/cyclone
       repository: irixxxx/cyclone68000
-      commit: 3ac7cf1bdeecb60e2414980e8dc72ff092f69769
+      commit: fe89d4e2fb7b876ec71d7a8ce66affbbdf91104d
     - path: pico/sound/emu2413
       repository: digital-sound-antiques/emu2413
-      commit: a2dfc20ff507e4fd075cd325620bcea655e2c1f7
+      commit: a1d5120903b75f93d3eb7690e34a29c0b4add903
     - path: pico/cd/libchdr
       repository: irixxxx/libchdr
       commit: e62ac5995b1c7ef65ece35293914843b8ee57d49
@@ -37,13 +42,16 @@ origin:
 mirror:
   repository: Dgdiniz/picodrive
   branch: retrolab
-  commit: 2cfda57a579bf83a61dedcdfbf9354de638b9ec7
-  changes: 5                    # our commits on top of the original's
+  commit: 2fc44f57043d0cfe2a066006a51baf6d8cf9d205
+  changes: 11                   # on the original's: libretro's six, then our five
 
 build:
   kind: hosted
   makefile: Makefile.libretro
-  arguments: [platform=emscripten, STATIC_LINKING=0]
+  # The makefile asks git for the revision it names, and with no git its
+  # fallback ("???") is a pattern the shell turns into folder names, which
+  # breaks the compile; an archive has no git, so the revision is given.
+  arguments: [platform=emscripten, STATIC_LINKING=0, GIT_REVISION=-91a378c]
   library: libpicodrive_libretro.a
   link: []
 
