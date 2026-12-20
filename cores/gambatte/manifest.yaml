@@ -11,12 +11,12 @@ systems: [gb, gbc]
 
 origin:
   repository: libretro/gambatte-libretro
-  commit: c29be25df4e65241cb91830f138e2ef93a4cbdbd
+  commit: c0d68b5558324305da54bd5d1a31af66c4b0bf5a
 
 mirror:
   repository: Dgdiniz/gambatte-libretro
   branch: retrolab
-  commit: a23d0dd7c2ef9ee7798755a3516a1c8379720fb6
+  commit: 3941e681252295e24b154fab10247b82c1688c49
   changes: 2                    # our commits on top of the original's
 
 build:
