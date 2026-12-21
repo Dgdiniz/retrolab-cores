@@ -1,0 +1,48 @@
+# Atari 400, 800, XL and XE computers and the Atari 5200 (Atari800).
+# Built from our mirror of libretro's copy of Atari800, which is maintained:
+# its newest commit with our six changes on top, on the mirror's retrolab
+# branch. They make a state complete, so what follows a loaded state is what
+# followed the save: a state keeps the input's memory between frames, the
+# sound between frames, POKEY's pot scan, SKSTAT and SERIN, the program
+# loader's place in its file, and SIO's sector delay and serial transfer,
+# and the machine starts in the TV system the options choose, so a state
+# saved before the first frame holds it. Older states still load.
+#
+# The core runs without a BIOS, on AltirraOS and Altirra BASIC, which are
+# built into it; the 5200 in the same way, on Altirra's 5200 OS. It reads
+# programs (.xex, .com), disk images (.atr, .xfd, .atx, .dcm), tapes (.cas)
+# and cartridges (.car, .rom, .bin, .a52), and a state is about 190 KB on
+# an XL and 135 KB on a 5200.
+id: atari800
+systems: [atari8bit, atari5200]
+
+origin:
+  repository: libretro/libretro-atari800
+  commit: 4bbc6e4f9e78b10efded89515669251945366406
+
+mirror:
+  repository: Dgdiniz/libretro-atari800
+  branch: retrolab
+  commit: 8ab9e617855596e1293f0beed617dedcccebb03d
+  changes: 6                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libatari800_libretro.a
+  link: []
+
+# The repository holds Atari800's COPYING, the GNU GPL version 2, and its
+# files carry the version 2 or later notice, as do the libretro files that
+# carry one; the others carry none. The NTSC filter (atari_ntsc) is under
+# the GNU LGPL 2.1 or later; the IDE emulation, taken from QEMU, the
+# libretro disk control and strings, and libretro-common under MIT; zlib
+# under its own licence. AltirraOS, Altirra's 5200 OS and Altirra BASIC,
+# built into the module, are under the FSF's all-permissive licence.
+license:
+  spdx: GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND Zlib AND FSFAP
+
+# No game free to run is in the host's repository: the build is checked,
+# and the core is tested by hand with test programs of ours, an 800XL
+# program and a 5200 cartridge (tools/lab).
+test: {}
