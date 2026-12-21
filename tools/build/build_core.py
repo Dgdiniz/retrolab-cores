@@ -14,7 +14,9 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
   3. compile the core as a library with what the project ships: its
      makefile, gathering the objects where the makefile would link, or its
      CMake files, building the library target the manifest names;
-  4. link the library with the host into one module;
+  4. link the library with the host into one module, with the files of
+     the source the core reads from its system folder when the manifest
+     names some (build: system_files:);
   5. list what the module imports and compare with the manifest;
   6. run the checks, with the game the manifest names when it names one
      that is free to run (a file, or a script of ours that writes one);
@@ -58,6 +60,13 @@ commit it was built from.
 The compile step runs the core's own makefile or CMake files and scripts: it
 is given no credential and nothing of this repository but the script that
 gathers the objects.
+
+A core may need files of its own source in its system folder: a free BIOS,
+the configurations of the machines it emulates, its databases. The manifest
+names them (build: system_files:, each a path in the source and where it
+goes in the system folder), and the link puts them in the module, in the
+folder given to the core as its system directory, so the module carries
+them and its record covers them.
 """
 import argparse
 import hashlib
@@ -74,6 +83,11 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
+
+# The system directory a core is given by what drives the host: RetroLab's
+# hosted emulator, and the host's own wrapper and tests. A core's system
+# files are put there in its module.
+SYSTEM_DIR = '/rl/system'
 
 # The hosts besides GitHub a repository may be on: where each serves the
 # archive of a commit, and where git fetches from. Codeberg's archive of a
@@ -209,6 +223,30 @@ def unpack(archive, into):
                 if not link.startswith(root + os.sep):
                     continue
             bundle.extract(member, root)
+
+
+def system_file_arguments(entries, tree):
+    """The link's arguments that put a core's system files in its module:
+    each entry's path in the source tree (a file or a folder), at its path in
+    the system folder. A path that leaves the tree or the system folder, or
+    names nothing, stops the build. Emscripten orders the files it embeds by
+    their place in the module, so the module does not depend on the order
+    the tree lists them in."""
+    root = os.path.realpath(tree)
+    arguments = []
+    for entry in entries:
+        source = os.path.realpath(os.path.join(root, entry['from']))
+        if source == root or not source.startswith(root + os.sep):
+            raise SystemExit('a system file is outside the source tree: %s' % entry['from'])
+        if not os.path.exists(source):
+            raise SystemExit('the source holds no %s' % entry['from'])
+        target = entry['to']
+        parts = target.split('/')
+        if target.startswith('/') or any(part in ('', '.', '..') for part in parts):
+            raise SystemExit('a system file goes to a path outside the system folder: %s' % target)
+        # Emscripten splits an argument at its @; an @ in a name is written twice.
+        arguments += ['--embed-file', '%s@%s/%s' % (source.replace('@', '@@'), SYSTEM_DIR, target.replace('@', '@@'))]
+    return arguments
 
 
 class Lock:
@@ -375,6 +413,9 @@ def main():
         built_with += ['ports', sorted(build['ports'])]
     if build.get('compile'):
         built_with += ['compile', build['compile']]
+    system_files = build.get('system_files') or []
+    if system_files:
+        built_with += ['system_files', [[entry['from'], entry['to']] for entry in system_files]]
     if arguments.as_origin:
         built_with += ['named', named, source_time]
     identity = hashlib.sha256(json.dumps([
@@ -388,7 +429,8 @@ def main():
     module = os.path.join(out, '%s_rl.mjs' % arguments.core)
     link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
     link_environment.pop('EMCC_CFLAGS', None)
-    run([os.path.join(HERE, 'link_module.sh'), library, module] + list(build.get('link') or []), env=link_environment)
+    run([os.path.join(HERE, 'link_module.sh'), library, module] + list(build.get('link') or [])
+        + system_file_arguments(system_files, tree), env=link_environment)
     wasm = module[:-4] + '.wasm'
 
     # ---- 5. what the module imports -----------------------------------------
@@ -454,6 +496,7 @@ def main():
         'arguments': build.get('arguments') or [],
         'compile': build.get('compile') or [],
         'link': build.get('link') or [],
+        'system_files': system_files,
         'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
         'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},
         'imports': imports,

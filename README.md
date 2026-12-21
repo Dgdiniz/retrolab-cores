@@ -3,8 +3,10 @@
 Builds emulator cores for the browser from their original projects.
 
 Each core is compiled as a library with what its project ships (a makefile,
-or CMake files), linked with a small libretro frontend (the *host*, in the
-`libretrolab` repository) into one WebAssembly module, checked, and written
+or CMake files), linked with libretrolab's host (the small layer that
+answers the core in libretro's terms, in the `libretrolab` repository; the
+frontend is the app that runs the module) into one WebAssembly module,
+checked, and written
 out with a report and the source it was built from. No RetroArch is linked
 in.
 
@@ -19,7 +21,9 @@ in.
   ships, such as zlib) its sources include when they compile, compiler options
   the core needs beyond its makefile's (given to every compile through
   `EMCC_CFLAGS`; one set in the terminal is ignored), how the module is
-  linked, the licence, and a game free to run when there is one.
+  linked, the files of its own source the core reads from its system folder
+  and is free to ship with (`system_files`, put in the module there), the
+  licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.

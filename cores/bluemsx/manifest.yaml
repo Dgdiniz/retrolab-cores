@@ -1,0 +1,67 @@
+# MSX, MSX2 and MSX2+ (blueMSX). Built from our mirror of libretro's copy of
+# blueMSX, which is maintained: its newest commit with our three changes on
+# top, on the mirror's retrolab branch: a board's state save is called with
+# no argument (in WebAssembly the extra argument trapped, and no state could
+# be saved), a state no longer carries the date of the save, and a memory
+# file's record is cleared when it is made, so two saves of one machine hold
+# the same bytes.
+#
+# The core runs a cartridge on C-BIOS, a free BIOS whose three machines
+# (MSX, MSX2, MSX2+) ship in its repository and go into the module, with the
+# MSX databases it identifies cartridges, system ROMs and tapes by. A disk,
+# a tape or BASIC needs a machine's real ROMs, which are not free and which
+# the player gives. A state is a fixed 4 MB.
+id: bluemsx
+systems: [msx]
+
+origin:
+  repository: libretro/blueMSX-libretro
+  commit: 75de53a3c851e1e951f09add6b59314cdf06b46b
+
+mirror:
+  repository: Dgdiniz/blueMSX-libretro
+  branch: retrolab
+  commit: 5667f22a282c267060a72af4cf8de7b8bb17e4d3
+  changes: 3                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  # The makefile's own WebAssembly target: -O3 and link-time optimisation.
+  arguments: [platform=emscripten, STATIC_LINKING=0]
+  library: libbluemsx_libretro.a
+  link: []
+  # What the core reads from its system folder and may be shipped with it.
+  # The repository's system folder also holds the ROMs of the other
+  # machines (Machines/Shared Roms, a ColecoVision BIOS), which are not
+  # free: none of them is taken.
+  system_files:
+    - from: system/bluemsx/Machines/MSX - C-BIOS
+      to: Machines/MSX - C-BIOS
+    - from: system/bluemsx/Machines/MSX2 - C-BIOS
+      to: Machines/MSX2 - C-BIOS
+    - from: system/bluemsx/Machines/MSX2+ - C-BIOS
+      to: Machines/MSX2+ - C-BIOS
+    - from: system/bluemsx/Databases/msxromdb.xml
+      to: Databases/msxromdb.xml
+    - from: system/bluemsx/Databases/msxsysromdb.xml
+      to: Databases/msxsysromdb.xml
+    - from: system/bluemsx/Databases/msxcaswavdb.xml
+      to: Databases/msxcaswavdb.xml
+
+# The repository's licence (license.txt) is blueMSX's: its own code under a
+# zlib-style licence, and the parts taken from other projects under theirs,
+# the openMSX sound chips and fMSX-SDL's FM chip under the GNU GPL. Most of
+# its source files (473 of 560) carry the GNU GPL version 2 or later notice,
+# blueMSX's own among them. The YM2151 and the VLM5030, taken from MAME,
+# state no licence. The V9938's command engine may be used in any MSX
+# emulator and in no other kind of program. libretro-common is under MIT,
+# zlib under its own licence. C-BIOS, in the module, is under the 2-clause
+# BSD licence, whose notice ships with it (cbios.txt). The databases, in the
+# module too, carry their authors' copyright (Benoit Delvaux, Nicolas
+# Beyaert, the openMSX team) and state no licence.
+license:
+  spdx: GPL-2.0-or-later AND Zlib AND MIT AND BSD-2-Clause AND LicenseRef-V9938-MSX-emulators-only
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
