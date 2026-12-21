@@ -1,0 +1,14 @@
+{
+  "imports": [
+    "a.a",
+    "a.b",
+    "a.c",
+    "a.d",
+    "a.e",
+    "a.f",
+    "a.g",
+    "a.h"
+  ],
+  "source": "4a4cf0461fd9757bf087975137ec6f8c2e7643a657195d87619020e01fdfb2f6",
+  "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)"
+}
