@@ -1,0 +1,52 @@
+# ColecoVision (Gearcoleco). Built from our mirror of the original project,
+# its author's own repository, which is maintained (libretro keeps no copy of
+# it): its newest commit with our two changes on top, on the mirror's retrolab
+# branch. A game powers on with the same RAM every time, unless the Power-On
+# RAM option asks for a new pattern, so it starts the same way on every
+# machine and a reset gives the machine a power-on gives; and two opposite
+# directions held together are settled from the core's input, which a state
+# keeps, where they were settled from the libretro layer's copy of the last
+# frame, which it does not. Older states still load.
+#
+# The core runs no cartridge without the console's BIOS (OS-7), which is not
+# ours to put in a repository: the player gives it, as coleco.rom,
+# colecovision.rom or os7.u2 (8,192 bytes, CRC32 3aa93ef3), in the system
+# folder or its gearcoleco/ folder. It reads cartridges (.col, .cv, .bin,
+# .rom, or a .zip holding one), with the Super Game Module and the F18A, and
+# the Coleco ADAM's data packs and disks (.ddp, .dsk, .m3u), which need the
+# ADAM's own ROMs too. A ColecoVision state is a fixed 237,568 bytes.
+id: gearcoleco
+systems: [colecovision]
+
+origin:
+  repository: drhelius/Gearcoleco
+  commit: 822b7da1f60ede07c87170cc89935d5c7f74d341
+
+mirror:
+  repository: Dgdiniz/Gearcoleco
+  branch: retrolab
+  commit: 8a4eaf25456308f32e3c6cbf9558c5468c3bfd15
+  changes: 2                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  directory: platforms/libretro  # where the project keeps its libretro makefile
+  # The makefile's own WebAssembly target, which archives the objects into
+  # the library itself (STATIC_LINKING=1, with emar).
+  arguments: [platform=emscripten]
+  library: libgearcoleco_libretro.a
+  link: []
+
+# The repository's LICENSE is the GNU GPL version 3, and Gearcoleco's files
+# carry its version 3 or later notice. The sound chip and its buffers, Shay
+# Green's Sms_Snd_Emu, Blip_Buffer and Game_Music_Emu parts, are under the
+# GNU LGPL 2.1 or later; miniz under MIT, with parts under the Unlicense;
+# the libretro header under MIT. The fonts of the on-screen text are in the
+# public domain.
+license:
+  spdx: GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND Unlicense
+
+# The core runs no cartridge without the console's BIOS, which is not ours to
+# put in a repository: the factory checks the build, and the core is tested
+# by hand with a test program of ours, local games and that file (tools/lab).
+test: {}
