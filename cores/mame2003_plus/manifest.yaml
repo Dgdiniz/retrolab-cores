@@ -1,8 +1,11 @@
 # Arcade (MAME 2003-Plus). Built from our mirror of the original project:
 # the original's newest commit, whose states hold the whole machine (the
 # timers, the CPU scheduling, the interrupts, the sound, the input ports),
-# with our change on top, on the mirror's retrolab branch: a state is taken
-# before the first frame. The package's commit leaves those out, so what
+# with our changes on top, on the mirror's retrolab branch: a state is taken
+# before the first frame, and every memory bank's entry is kept in a state
+# (the original registers each bank as an instance of its own, and a module
+# keeps at most 25, so the banks past them were left out). The package's
+# commit leaves those out, so what
 # follows a loaded state does not repeat there; and a state's layout is
 # checked by a sum of its fields, which changed, so the package's states do
 # not open in this build.
@@ -16,8 +19,8 @@ origin:
 mirror:
   repository: Dgdiniz/mame2003-plus-libretro
   branch: retrolab
-  commit: 4e60a0eaef443f547b0dd38cd8f96cca9d540c08
-  changes: 1                    # our commits on top of the original's
+  commit: ede23d7300002ec06201511cf708bcd3c31079eb
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
