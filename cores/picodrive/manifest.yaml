@@ -11,9 +11,9 @@
 # of its memory: a map of the Master System's and the Game Gear's memory,
 # the Sega CD's Word RAM, the 32X's SDRAM, and the size of the video memory
 # and of the palette. Our changes keep in a state what a load leaves out
-# (the FM chip's slot mask, the output filters' memory, the DAC's panning
-# and last samples, the 32X's poll state, timers and PWM, the save memory in
-# rollback states, the place of the CD's music stream), so what follows a
+# (the output filters' memory, the DAC's panning and last samples, the
+# 32X's poll state, timers and PWM, the save memory in rollback states, the
+# place of the CD's music stream, or that there is none), so what follows a
 # loaded state repeats; and a disc is read from its file, where the content
 # override let it come in memory.
 id: picodrive
@@ -42,7 +42,7 @@ origin:
 mirror:
   repository: Dgdiniz/picodrive
   branch: retrolab
-  commit: 2fc44f57043d0cfe2a066006a51baf6d8cf9d205
+  commit: c793e0d3dc1db72432ece11e5fdc0795677a6462
   changes: 11                   # on the original's: libretro's six, then our five
 
 build:
