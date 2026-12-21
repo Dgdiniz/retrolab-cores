@@ -3,28 +3,41 @@
 
 usage: upstream_report.py [--json <file>] [--markdown <file>]
 
-For each manifest under cores/, it asks GitHub how many commits the
-original's default branch holds that the commit we build from does not, the
-date of each end, and whether our commit is still on that branch. It reads
-and writes nothing on GitHub: it is the part of the recurring update that
-only detects (the part that proposes an update needs to write into the
-mirrors).
+For each manifest under cores/, it asks the service the original is on how
+many commits the original's default branch holds that the commit we build
+from does not, the date of each end, and whether our commit is still on that
+branch. It only reads, and writes nothing on any host: it is the part of the
+recurring update that only detects (the part that proposes an update needs
+to write into the mirrors).
+
+An original is on GitHub when its manifest names it owner/name, and on
+another host when the name starts with the host, as in
+codeberg.org/owner/name (the rule build_core.py follows). Codeberg runs
+Forgejo, whose comparison of two commits answers only in a repository whose
+pull requests are open: there the figures come from its list of commits,
+which counts the commits on one side and not on the other.
 
 The token is GITHUB_TOKEN, or, on a computer, the one `gh auth token` gives.
-Anonymous requests work too, within GitHub's limit of 60 an hour.
+Anonymous requests work too, within GitHub's limit of 60 an hour. Other hosts
+are asked without a token.
 """
 import argparse
+import datetime
 import json
 import os
 import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 API = 'https://api.github.com'
+# The hosts besides GitHub an original may be on, each with the address of
+# its Forgejo's API.
+FORGEJO = {'codeberg.org': 'https://codeberg.org/api/v1'}
 
 
 def token():
@@ -56,8 +69,66 @@ def origin_of(manifest_path):
     return found.group(1), found.group(2), int(mirror.group(1)) if mirror else 0
 
 
+def ask_forgejo(api, path):
+    """What a Forgejo answers, and the number of items a list of its holds in
+    all, which it gives in a header."""
+    request = urllib.request.Request(api + path, headers={
+        'Accept': 'application/json',
+        'User-Agent': 'retrolab-cores-upstream-report',
+    })
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response), response.headers.get('X-Total-Count')
+
+
+def in_utc(stamp):
+    """A date as Forgejo writes it, in the committer's time zone, written in
+    UTC as GitHub writes it."""
+    moment = datetime.datetime.fromisoformat(stamp).astimezone(datetime.timezone.utc)
+    return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def report_forgejo(entry, host, name, commit):
+    """The figures of report_core, from a Forgejo: the commits on the branch
+    and not on ours, the newest of them, and the commits on ours and not on
+    the branch."""
+    api = FORGEJO[host]
+    lean = 'stat=false&verification=false&files=false'
+
+    def listed(tip, leaving_out):
+        items, total = ask_forgejo(api, '/repos/%s/commits?sha=%s&not=%s&limit=1&%s' % (
+            name, urllib.parse.quote(tip, safe=''), urllib.parse.quote(leaving_out, safe=''), lean))
+        return items, int(total)
+    try:
+        info, _ = ask_forgejo(api, '/repos/%s' % name)
+        branch = info['default_branch']
+        newer, ahead = listed(branch, commit)
+        _, behind = listed(commit, branch)
+        base, _ = ask_forgejo(api, '/repos/%s/git/commits/%s?%s' % (name, commit, lean))
+    except urllib.error.HTTPError as error:
+        entry['error'] = '%s answered %d' % (host, error.code)
+        return entry
+    status = {(False, False): 'identical', (True, False): 'ahead', (False, True): 'behind', (True, True): 'diverged'}
+    base_date = in_utc(base['commit']['committer']['date'])
+    entry.update({
+        'branch': branch,
+        'status': status[(ahead > 0, behind > 0)],
+        'ahead_by': ahead,
+        'base_date': base_date,
+        'head': newer[0]['sha'] if ahead else commit,
+        'head_date': in_utc(newer[0]['commit']['committer']['date']) if ahead else base_date,
+        'archived': info.get('archived', False),
+    })
+    return entry
+
+
 def report_core(core, repository, commit, changes, auth):
     entry = {'core': core, 'original': repository, 'base': commit, 'our_changes': changes}
+    parts = repository.split('/')
+    if len(parts) == 3:
+        if parts[0] not in FORGEJO:
+            entry['error'] = 'the report knows no host %s' % parts[0]
+            return entry
+        return report_forgejo(entry, parts[0], '%s/%s' % (parts[1], parts[2]), commit)
     try:
         info = get('/repos/%s' % repository, auth)
         branch = info['default_branch']

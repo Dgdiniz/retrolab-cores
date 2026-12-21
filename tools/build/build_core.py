@@ -6,9 +6,9 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
   1. fetch the source archive of the commit to build (kept in a local
      cache, checked against the SHA-256 the lock records), and the archive
      of each submodule the manifest lists. With a mirror, the commit is the
-     mirror's: the original's commit with our changes as commits on top,
-     which the hosting service is asked to confirm, as many as the manifest
-     says; without one, it is the original's;
+     mirror's: the original's commit with our changes as commits on top, as
+     many as the manifest says, which GitHub confirms when it holds both,
+     and git otherwise; without one, it is the original's;
   2. unpack them and apply the manifest's patches, in order (a change not
      yet on a mirror);
   3. compile the core as a library with what the project ships: its
@@ -23,7 +23,16 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
 
 A manifest names the original (origin: repository and commit) and, when the
 core has one, its mirror (mirror: repository, branch, commit, and the number
-of our commits on top of the original's).
+of our commits on top of the original's). A repository on GitHub is named
+owner/name; one on another host has the host before it, as in
+codeberg.org/owner/name.
+
+When the original and its mirror are both on GitHub, GitHub's comparison
+counts our commits and the original's left out. When either is on another
+host, the build fetches both histories into a local repository kept beside
+the archives (--work, git/) and git counts them: an original and a mirror on
+two hosts are in no one repository a service could compare, and Codeberg
+compares two commits only in a repository whose pull requests are open.
 
 usage: build_core.py <core id> [--work <dir>] [--host <libretrolab dir>]
                      [--jobs N] [--record] [--keep-tree] [--as-origin]
@@ -66,6 +75,35 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
+# The hosts besides GitHub a repository may be on: where each serves the
+# archive of a commit, and where git fetches from. Codeberg's archive of a
+# commit is, byte for byte, what git archive and then gzip -n make of it.
+HOSTS = {
+    'codeberg.org': {
+        'archive': 'https://codeberg.org/%s/archive/%s.tar.gz',
+        'git': 'https://codeberg.org/%s.git',
+    },
+}
+
+
+def host_of(repository):
+    """The host a repository is on, and its owner/name there: owner/name is
+    on GitHub, host/owner/name on that host."""
+    parts = repository.split('/')
+    if len(parts) == 2 and all(parts):
+        return 'github.com', repository
+    if len(parts) == 3 and parts[0] in HOSTS and all(parts):
+        return parts[0], '%s/%s' % (parts[1], parts[2])
+    raise SystemExit('a repository is named owner/name on GitHub, or host/owner/name on %s: %s'
+                     % (' or '.join(sorted(HOSTS)), repository))
+
+
+def git_url_of(repository):
+    host, name = host_of(repository)
+    if host == 'github.com':
+        return 'https://github.com/%s.git' % name
+    return HOSTS[host]['git'] % name
+
 
 def sha256_of(path):
     digest = hashlib.sha256()
@@ -90,8 +128,13 @@ def fetch_archive(repository, commit, cache):
     os.makedirs(cache, exist_ok=True)
     target = os.path.join(cache, '%s-%s.tar.gz' % (repository.replace('/', '__'), commit[:12]))
     if not os.path.exists(target):
+        host, name = host_of(repository)
         with open(target + '.part', 'wb') as handle:
-            result = subprocess.run(['gh', 'api', 'repos/%s/tarball/%s' % (repository, commit)], stdout=handle)
+            if host == 'github.com':
+                result = subprocess.run(['gh', 'api', 'repos/%s/tarball/%s' % (name, commit)], stdout=handle)
+            else:
+                result = subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location', '--retry', '3',
+                                         HOSTS[host]['archive'] % (name, commit)], stdout=handle)
         if result.returncode != 0:
             os.remove(target + '.part')
             raise SystemExit('could not fetch %s at %s' % (repository, commit))
@@ -99,13 +142,38 @@ def fetch_archive(repository, commit, cache):
     return target
 
 
-def mirror_distance(origin, mirror):
-    """How far the mirror's commit is from the original's, as the hosting
-    service counts it: our commits on top, and commits of the original left
-    out. A mirror must leave none out and carry as many as its manifest says."""
-    answer = run(['gh', 'api', 'repos/%s/compare/%s...%s' % (mirror['repository'], origin['commit'], mirror['commit']),
-                  '--jq', '[.ahead_by, .behind_by] | @tsv'])
-    ahead, behind = (int(part) for part in answer.split())
+def counted_by_git(origin, mirror, histories):
+    """Our commits on top of the original's, and the original's left out, as
+    git counts them in a local repository that holds both histories. Each
+    commit is fetched from the host its repository is on, with the history
+    behind it; one already there is not fetched again. A repository that
+    asks for a password is one that is not there: git is told not to ask."""
+    store = os.path.join(histories, '%s.git' % origin['repository'].replace('/', '__'))
+    if not os.path.exists(store):
+        run(['git', 'init', '--quiet', '--bare', store])
+    for side in (origin, mirror):
+        commit = side['commit']
+        present = subprocess.run(['git', '-C', store, 'cat-file', '-e', commit + '^{commit}'], capture_output=True)
+        if present.returncode != 0:
+            run(['git', '-C', store, 'fetch', '--quiet', '--no-tags', git_url_of(side['repository']),
+                 '%s:refs/commits/%s' % (commit, commit)], env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+
+    def count(since, until):
+        return int(run(['git', '-C', store, 'rev-list', '--count', '%s..%s' % (since, until)]))
+    return count(origin['commit'], mirror['commit']), count(mirror['commit'], origin['commit'])
+
+
+def mirror_distance(origin, mirror, histories):
+    """How far the mirror's commit is from the original's: our commits on
+    top, and commits of the original left out. A mirror must leave none out
+    and carry as many as its manifest says. GitHub counts when it holds both,
+    git otherwise."""
+    if host_of(origin['repository'])[0] == host_of(mirror['repository'])[0] == 'github.com':
+        answer = run(['gh', 'api', 'repos/%s/compare/%s...%s' % (mirror['repository'], origin['commit'], mirror['commit']),
+                      '--jq', '[.ahead_by, .behind_by] | @tsv'])
+        ahead, behind = (int(part) for part in answer.split())
+    else:
+        ahead, behind = counted_by_git(origin, mirror, histories)
     if behind != 0 or ahead != mirror.get('changes', 0):
         raise SystemExit('the mirror %s at %s is %d commits ahead of the original and %d behind; '
                          'the manifest says %d ahead and none behind'
@@ -209,7 +277,7 @@ def main():
     # ---- 1. the source ------------------------------------------------------
     cache = os.path.join(arguments.work, 'dl')
     commit = built_from['commit']
-    distance = mirror_distance(origin, mirror) if mirror else None
+    distance = mirror_distance(origin, mirror, os.path.join(arguments.work, 'git')) if mirror else None
     if arguments.as_origin and not mirror:
         raise SystemExit('--as-origin needs a manifest that names a mirror')
     archive = fetch_archive(built_from['repository'], commit, cache)

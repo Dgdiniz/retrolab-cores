@@ -10,15 +10,16 @@ in.
 
 ## Layout
 
-- `cores/<id>/manifest.yaml` says what to build: the original repository
-  and commit (`origin`); the core's mirror, a fork of the original whose
-  `retrolab` branch carries our changes, one commit each, and the commit of
-  it to build (`mirror`); how the project's makefile or CMake files are
-  called, which Emscripten ports (libraries the compiler ships, such as
-  zlib) its sources include when they compile, compiler options the core
-  needs beyond its makefile's (given to every compile through `EMCC_CFLAGS`;
-  one set in the terminal is ignored), how the module is linked, the
-  licence, and a game free to run when there is one.
+- `cores/<id>/manifest.yaml` says what to build: the original repository and
+  commit (`origin`; a repository is `owner/name` on GitHub, or has its host
+  before it, as in `codeberg.org/owner/name`); the core's mirror, a fork of
+  the original whose `retrolab` branch carries our changes, one commit each,
+  and the commit of it to build (`mirror`); how the project's makefile or
+  CMake files are called, which Emscripten ports (libraries the compiler
+  ships, such as zlib) its sources include when they compile, compiler options
+  the core needs beyond its makefile's (given to every compile through
+  `EMCC_CFLAGS`; one set in the terminal is ignored), how the module is
+  linked, the licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive, the toolchain, and the list of what the module imports. A
   build that finds something else stops.
@@ -34,10 +35,10 @@ in.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
 - `tools/update/` is the part of keeping the cores current that only reads:
-  `upstream_report.py` asks GitHub how many commits each original's default
-  branch holds beyond the commit we build, and from when. The workflow
-  `upstream-report.yml` runs it every Monday and writes the table into the
-  run's summary.
+  `upstream_report.py` asks the service each original is on (GitHub, or
+  Codeberg) how many commits its default branch holds beyond the commit we
+  build, and from when. The workflow `upstream-report.yml` runs it every
+  Monday and writes the table into the run's summary.
 - `tools/lab/` is for trying a built core by hand: a local page to play on
   and a match of two players through a netplay engine (these two run only
   inside the RetroLab application, whose code is not public), a tool that
@@ -63,9 +64,11 @@ in: the commit, the patches, the host, the libretro header, the toolchain
 and the arguments. A build of the same manifest gives the same bytes
 whenever it is made: a core that writes the time it was compiled into
 itself is given the time of its commit instead. With a mirror, the build
-first asks the hosting service how far the mirror's commit is from the
-original's, and stops unless it carries exactly the manifest's count of our
-commits and leaves out nothing of the original.
+first counts how far the mirror's commit is from the original's, and stops
+unless it carries exactly the manifest's count of our commits and leaves out
+nothing of the original. GitHub counts when it holds both; otherwise the
+build fetches both histories into a local repository (`git/` in the work
+folder) and git counts.
 
 The first build of a manifest, and a build after a change that was meant,
 write the lock:
