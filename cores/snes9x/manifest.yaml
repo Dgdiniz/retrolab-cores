@@ -1,16 +1,31 @@
-# SNES. Built from the Snes9x project's own repository, which keeps the
-# libretro port in its libretro/ folder. libretro's copy left it in Aug 2024
-# and later replaced whole parts with Snes9x 2010's; its clock for the
-# SPC7110 and S-RTC cartridges then advanced once a line instead of once a
-# frame, and Tengai Makyou Zero no longer starts. This one plays as the
-# package's commit did, and the states of either open in the other. A
-# mirror comes when there is a change of ours.
+# SNES. Built from our mirror of the Snes9x project's own repository, which
+# keeps the libretro port in its libretro/ folder: the project's commit of
+# 13 Dec 2026 with our two changes on top, on the mirror's retrolab branch.
+# They make the Super FX's part of a state complete: it keeps the cache
+# lines the GSU's cycle timing has charged a fill for, and the cel Winter
+# Gold sees held back, so what follows a loaded state is what followed the
+# save in Star Fox and Yoshi's Island too. They go in a block of their own
+# at the end of a Super FX cartridge's state, which keeps Snes9x's version
+# 12: a build that does not know the block stops reading before it and
+# plays the state as it plays the same state without it, and an older
+# state, which has none, opens here. Every other game's state is what it
+# was, byte for byte. libretro's copy left the project in Aug 2024 and
+# later replaced whole parts with Snes9x 2010's; its clock for the SPC7110
+# and S-RTC cartridges then advanced once a line instead of once a frame,
+# and Tengai Makyou Zero no longer starts. This one plays as the package's
+# commit did.
 id: snes9x
 systems: [snes]
 
 origin:
   repository: snes9xgit/snes9x
   commit: e466fef5b122825090097eb78370638d554fd492
+
+mirror:
+  repository: Dgdiniz/snes9x
+  branch: retrolab
+  commit: b8c815e3dd4d031fa80cc13534a1e3a43250d8c3
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
