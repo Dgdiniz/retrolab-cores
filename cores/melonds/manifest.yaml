@@ -1,0 +1,46 @@
+# Nintendo DS (melonDS). Built from our mirror of libretro's melonDS (version
+# 0.9.3 of the emulator, the one libretro's core is made on): its newest
+# commit with one change on top, on the mirror's retrolab branch. The
+# cartridge's save memory is handed to the frontend, which stores it and hands
+# it back when the game is opened again; the core offered none, and only wrote
+# a file of its own. Today's package was built from the EmulatorJS fork at
+# 18a057d, on the original's commit of 21 Oct 2024 (7a3c11f); since then the
+# original has changed how it is built for each system and how it is given the
+# game, not how it emulates.
+#
+# It draws by the processor here, and takes the lower screen's touch from the
+# pointer. It needs no file from the player: without the console's three
+# (bios7.bin, bios9.bin, firmware.bin, each used when it is there) it starts
+# the game on FreeBIOS, a free replacement it carries, and a firmware of its
+# own making. Its save is the cartridge's bare bytes, which DeSmuME's holds
+# too. A state is a fixed size for each game (6.6 MB with a 64 KB save), and
+# one the package wrote loads.
+id: melonds
+systems: [nds]
+
+origin:
+  repository: libretro/melonDS
+  commit: 4081e8358e66f1ea11879560be6b813dfeaab75a
+
+mirror:
+  repository: Dgdiniz/melonDS
+  branch: retrolab
+  commit: c9aa2ffdd63ff3ded0ae395f9652ba6f2faf453f
+  changes: 1                    # our commit on top of the original's
+
+build:
+  kind: hosted
+  arguments: [platform=emscripten, STATIC_LINKING=0, fpic=]
+  library: libmelonds_libretro.a
+  link: []
+
+# melonDS is under the GNU GPL version 3 or later; Teakra (the DSi's sound
+# processor) and libretro-common under MIT; FreeBIOS and xxHash under
+# BSD-2-Clause; FatFs under its own one-condition licence; tiny-AES-c under
+# the Unlicense; the SHA-1 code is in the public domain.
+license:
+  spdx: GPL-3.0-or-later AND MIT AND BSD-2-Clause AND LicenseRef-FatFs AND Unlicense
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}

@@ -1,0 +1,41 @@
+# Nintendo DS (DeSmuME). Built from the newest commit of libretro's core,
+# with none of our changes. Today's package was built from the EmulatorJS
+# fork at c6317a4, on the original's commit of 21 Oct 2024 (7f05a8d); since
+# then the original has changed how it is built, how it opens the game, and
+# left out the parts only its own applications used, not how it emulates.
+#
+# It draws by the processor here, and takes the lower screen's touch from the
+# pointer (desmume_pointer_type set to touch). It needs no file from the
+# player: it answers the BIOS calls itself. It keeps a game's save as a file,
+# <game>.dsv, the cartridge's bytes followed by a note of its own (122 bytes:
+# a line of text, six 32-bit numbers and a mark), which it reads as the game
+# loads and writes after every write of the game; it offers no save memory.
+# Loading a state writes the state's save into that file. A state is a fixed
+# 12,582,912 bytes, and one the package wrote loads.
+id: desmume
+systems: [nds]
+
+origin:
+  repository: libretro/desmume
+  commit: 95b4d798731caa809125b6c3c11d17cc332ff6ef
+
+build:
+  kind: hosted
+  directory: desmume/src/frontend/libretro   # where the project keeps its libretro makefile
+  makefile: Makefile.libretro
+  arguments: [platform=emscripten, STATIC_LINKING=0, fpic=]
+  library: libdesmume_libretro.a
+  # Its fixed tables take about 98 MB, more than the 32 MB a module starts
+  # with.
+  link: [-sINITIAL_MEMORY=134217728]
+
+# DeSmuME is under the GNU GPL version 2 or later; the xBRZ picture filter it
+# compiles is under version 3, so a build with both is distributed under
+# version 3; libfat under BSD-3-Clause; the file class it shares with other
+# emulators and libretro-common under MIT.
+license:
+  spdx: GPL-2.0-or-later AND GPL-3.0-only AND BSD-3-Clause AND MIT
+
+# No game free to run is at hand: the build is checked, and the core is
+# tested by hand with local games (tools/lab).
+test: {}
