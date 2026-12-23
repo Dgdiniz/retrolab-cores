@@ -55,14 +55,18 @@ build:
   # once, to about 307 MB.
   link: [-flto, -sINITIAL_MEMORY=268435456]
 
-# mupen64plus-core, the RSP's high-level emulation and GLideN64 are under the
-# GNU GPL version 2 or later, and one of GLideN64's texture filters (xBRZ)
-# under version 3, so the module as a whole is under version 3. The RSP's
-# low-level emulation (cxd4) is given to the public domain (CC0), libretro-common
-# is under MIT, the MD5 code under the zlib licence, and the table of the
-# Aleck 64's games comes from ares, under the ISC licence.
+# mupen64plus-core, the RSP's high-level emulation and GLideN64's texture
+# library are under the GNU GPL version 2 or later, and one of that library's
+# filters (xBRZ) under version 3. The rest of GLideN64 states no licence here;
+# its own project's file names the GPL version 2, and says that it holds
+# fragments of gles2n64, which is under the LGPL version 3. The RSP's low-level
+# emulation (cxd4) is given to the public domain (CC0), libretro-common is
+# under MIT, the MD5 code under the zlib licence, the CIC-6105's algorithm
+# under the two-clause BSD licence and the FXAA shader under MIT and the
+# three-clause one, and the table of the Aleck 64's games comes from ares,
+# under the ISC licence.
 license:
-  spdx: GPL-2.0-or-later AND GPL-3.0-only AND CC0-1.0 AND ISC AND MIT AND Zlib
+  spdx: GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-3.0-only AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND ISC AND MIT AND Zlib
 
 # No game free to run is at hand, and Node has no graphics card: the build is
 # checked, and the core is tested by hand with local games in a browser.
