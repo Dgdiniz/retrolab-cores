@@ -17,11 +17,12 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
   4. link the library with the host into one module, with the files of
      the source the core reads from its system folder when the manifest
      names some (build: system_files:);
-  5. list what the module imports and compare with the manifest;
+  5. list what the module imports and compare with the lock;
   6. run the checks, with the game the manifest names when it names one
      that is free to run (a file, or a script of ours that writes one);
-  7. write the artifact: the module, a report, the patches applied and the
-     source archives it was built from.
+  7. write the artifact: the module, a report, the list of the source's files
+     the compiler read, the patches applied and the source archives it was
+     built from.
 
 A manifest names the original (origin: repository and commit) and, when the
 core has one, its mirror (mirror: repository, branch, commit, and the number
@@ -38,6 +39,7 @@ compares two commits only in a repository whose pull requests are open.
 
 usage: build_core.py <core id> [--work <dir>] [--host <libretrolab dir>]
                      [--jobs N] [--record] [--keep-tree] [--as-origin]
+                     [--trial <git working tree> --original <commit>]
 
 Run it where the Emscripten tools are on the path (emsdk_env.sh).
 
@@ -56,6 +58,24 @@ naming the original's commit and its time instead, so that a mirror whose
 commits are a set of patches gives the module those patches gave on the
 original. It is for comparing; a module the factory publishes names the
 commit it was built from.
+
+--trial builds a commit nobody has published: the one checked out in a local
+working tree, which carries our changes on top of --original, a commit of
+the original project (tools/update/try_update.py makes it, from the newest
+one). The rest of the recipe is the manifest's. The submodules are the ones
+that commit names. The lock is not written and stops nothing: what the trial
+finds otherwise goes to its report. Its build id says -try-, so that it is
+never taken for a build the factory publishes.
+
+Beside each compile the compiler is asked, apart, which files it reads
+(files_read.py): the compile itself is run as the core's own makefile asks
+for it, with nothing added. compiled.json in the artifact lists the files of
+the source among them, sources and headers: it is how the weekly update
+tells a change of the original that reaches a build of ours from one that
+does not. The options the source was compiled with are kept as well, in the
+report and in the lock: a makefile may leave one out in silence, by a test
+of the compiler that fails, and a build whose options are not the lock's
+stops.
 
 A core that draws with the graphics card (build: gpu: true) is linked with
 the host's WebGL 2 side, which gives it OpenGL ES 3.0 on a canvas of the
@@ -88,6 +108,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -282,27 +303,131 @@ def write_tree_files(entries, tree, commit):
             handle.write(str(words).replace('{commit}', commit))
 
 
-class Lock:
-    """What a build of this manifest must find, kept beside it."""
+# The words of a compile that shape its code. The others say where it finds
+# its files, what it defines and what it warns of.
+SHAPING = ('-O', '-f', '-m', '-g', '-std=', '-pthread', '-DNDEBUG')
 
-    def __init__(self, path, record):
+
+def compiles_of(lists, tree):
+    """What files_read.py kept of each compile: the words of its command, and
+    the files of the source it read, by their paths in the tree (each source
+    and each header); None for one that gave no answer."""
+    root = os.path.realpath(tree)
+    found = []
+    for name in sorted(os.listdir(lists)):
+        with open(os.path.join(lists, name), encoding='utf-8', errors='surrogateescape') as handle:
+            kept = json.loads(handle.readline())
+            answer = handle.read()
+        files = set()
+        # A line in a makefile's words for each source: "x.o: x.c x.h".
+        for line in answer.replace('\\\n', ' ').splitlines():
+            for word in re.findall(r'(?:\\.|[^\s\\])+', line.partition(': ')[2]):
+                path = os.path.realpath(os.path.join(kept['folder'], re.sub(r'\\(.)', r'\1', word)))
+                if path.startswith(root + os.sep):
+                    files.add(os.path.relpath(path, root))
+        found.append((kept['command'], files if kept['answered'] else None))
+    return found
+
+
+def compile_options(compiles, tree):
+    """The options that shaped the code, and how many compiles had each set.
+    A compile that read no file of the source is a makefile's test of the
+    compiler, and is not counted."""
+    root = os.path.realpath(tree)
+    counted = {}
+    for command, files in compiles:
+        if not files:
+            continue
+        options = []
+        words = iter(command[1:])
+        for word in words:
+            if word == '-mllvm':
+                options.append('%s %s' % (word, next(words, '')))
+            elif word.startswith(SHAPING):
+                options.append(word.replace(root, '{tree}'))
+        options = ' '.join(options)
+        counted[options] = counted.get(options, 0) + 1
+    return counted
+
+
+def options_apart(before, after):
+    """What two answers of compile_options() differ in, in words: each option
+    that more compiles have and fewer lack, or the other way round. One file
+    more or less in the source is no such difference."""
+    def times(counted):
+        having = {}
+        for options, number in counted.items():
+            for word in set(options.split(' ')):
+                having[word] = having.get(word, 0) + number
+        return having, sum(counted.values())
+    (had, all_before), (has, all_after) = times(before), times(after)
+    return ['%s: %d of %d compiles, and now %d of %d' % (word, had.get(word, 0), all_before, has.get(word, 0), all_after)
+            for word in sorted(had.keys() | has.keys())
+            if had.get(word, 0) != has.get(word, 0)
+            and all_before - had.get(word, 0) != all_after - has.get(word, 0)]
+
+
+def trial_sources(folder, original, origin, mirror):
+    """What a trial builds, from a local working tree: the original at the
+    commit our changes sit on, with the submodules the tree's commit names,
+    and that commit in the place of the mirror's."""
+    def git(*arguments):
+        return run(['git', '-C', folder] + list(arguments)).strip()
+    if git('status', '--porcelain', '--untracked-files=no'):
+        raise SystemExit('the working tree %s holds changes that are in no commit' % folder)
+    commit = git('rev-parse', 'HEAD')
+    base = git('rev-parse', original + '^{commit}')
+    if git('merge-base', base, commit) != base:
+        raise SystemExit('the commit %s is not on top of %s' % (commit[:7], base[:7]))
+    submodules = []
+    for submodule in origin.get('submodules') or []:
+        entry = git('ls-tree', commit, submodule['path']).split()
+        if len(entry) < 3 or entry[1] != 'commit':
+            raise SystemExit('the new source has no submodule at %s: the manifest has to change' % submodule['path'])
+        submodules.append(dict(submodule, commit=entry[2]))
+    changes = int(git('rev-list', '--count', '%s..%s' % (base, commit)))
+    return (dict(origin, commit=base, submodules=submodules),
+            {'repository': (mirror or origin)['repository'], 'commit': commit, 'changes': changes})
+
+
+def archive_of_tree(folder, commit, cache):
+    """The archive of a commit of a local repository, laid out as the hosting
+    service lays out the archive of one it holds."""
+    os.makedirs(cache, exist_ok=True)
+    target = os.path.join(cache, 'trial-%s.tar.gz' % commit)
+    run(['git', '-C', folder, 'archive', '--format=tar.gz', '--prefix=source-%s/' % commit[:7], '-o', target, commit])
+    return target
+
+
+class Lock:
+    """What a build of this manifest must find, kept beside it. A trial's
+    stops nothing and is never written: what it finds otherwise is kept in
+    `differences`."""
+
+    def __init__(self, path, record, trial=False):
         self.path = path
         self.record = record
+        self.trial = trial
         self.found = {}
+        self.differences = {}
         self.expected = {}
         if os.path.exists(path):
             with open(path, encoding='utf-8') as handle:
                 self.expected = json.load(handle)
 
-    def check(self, key, measured, what):
+    def check(self, key, measured, what, apart=None):
+        """`apart` says in words how two values differ, for one too long to be shown whole."""
         self.found[key] = measured
-        if self.record:
+        if self.trial and self.expected.get(key) != measured:
+            self.differences[key] = {'lock': self.expected.get(key), 'trial': measured}
+        if self.record or self.trial:
             return
         if key not in self.expected:
             raise SystemExit('the lock records no %s: run once with --record and review the lock' % what)
         if self.expected[key] != measured:
-            raise SystemExit('%s differs: the lock records %s and this build found %s' % (
-                what, json.dumps(self.expected[key])[:200], json.dumps(measured)[:200]))
+            words = '; '.join(apart(self.expected[key], measured)) if apart else ''
+            raise SystemExit('%s differs: %s' % (what, words or 'the lock records %s and this build found %s' % (
+                json.dumps(self.expected[key])[:200], json.dumps(measured)[:200])))
 
     def save(self):
         if not self.record:
@@ -330,7 +455,13 @@ def main():
     parser.add_argument('--record', action='store_true')
     parser.add_argument('--keep-tree', action='store_true')
     parser.add_argument('--as-origin', action='store_true')
+    parser.add_argument('--trial', metavar='WORKING_TREE')
+    parser.add_argument('--original', metavar='COMMIT')
     arguments = parser.parse_args()
+    if bool(arguments.trial) != bool(arguments.original):
+        parser.error('--trial and --original go together')
+    if arguments.trial and (arguments.record or arguments.as_origin):
+        parser.error('a trial records no lock, and names the commit it is built from')
 
     manifest_path = os.path.join(REPO, 'cores', arguments.core, 'manifest.yaml')
     with open(manifest_path, encoding='utf-8') as handle:
@@ -339,19 +470,25 @@ def main():
         raise SystemExit('the manifest in cores/%s names another core: %s' % (arguments.core, manifest.get('id')))
     origin = manifest['origin']
     mirror = manifest.get('mirror')
+    if arguments.trial:
+        origin, mirror = trial_sources(arguments.trial, arguments.original, origin, mirror)
     built_from = mirror or origin
     build = manifest['build']
     patches = manifest.get('patches') or []
-    lock = Lock(os.path.join(REPO, 'cores', arguments.core, 'lock.json'), arguments.record)
+    lock = Lock(os.path.join(REPO, 'cores', arguments.core, 'lock.json'), arguments.record, trial=bool(arguments.trial))
     started = time.time()
 
     # ---- 1. the source ------------------------------------------------------
     cache = os.path.join(arguments.work, 'dl')
     commit = built_from['commit']
-    distance = mirror_distance(origin, mirror, os.path.join(arguments.work, 'git')) if mirror else None
-    if arguments.as_origin and not mirror:
-        raise SystemExit('--as-origin needs a manifest that names a mirror')
-    archive = fetch_archive(built_from['repository'], commit, cache)
+    if arguments.trial:
+        distance = {'ahead_by': mirror['changes'], 'behind_by': 0}
+        archive = archive_of_tree(arguments.trial, commit, cache)
+    else:
+        distance = mirror_distance(origin, mirror, os.path.join(arguments.work, 'git')) if mirror else None
+        if arguments.as_origin and not mirror:
+            raise SystemExit('--as-origin needs a manifest that names a mirror')
+        archive = fetch_archive(built_from['repository'], commit, cache)
     lock.check('source', sha256_of(archive), 'SHA-256 of the source archive')
     sources = [archive]
     submodule_archives = []
@@ -398,6 +535,11 @@ def main():
     if build.get('compile'):
         compile_environment['EMCC_CFLAGS'] = ' '.join(
             option.replace('{tree}', os.path.realpath(tree)) for option in build['compile'])
+    # Each compile is followed by a run that lists the files it read, which is
+    # no part of it. What each was asked and answered goes to a folder.
+    lists = os.path.join(tree, '_rl_files_read')
+    os.makedirs(lists)
+    listing = dict(compile_environment, EM_COMPILER_WRAPPER=os.path.join(HERE, 'files_read.py'), RL_FILES_READ=lists)
     # Emscripten ships some libraries as ports, which the first build that
     # names one fetches and builds into the compiler's cache. A core whose own
     # sources include a port's headers when they compile names the port in its
@@ -418,7 +560,7 @@ def main():
             'TARGET=%s' % build['library'],
             '-j%d' % arguments.jobs,
         ]
-        run(command, cwd=directory, env=compile_environment)
+        run(command, cwd=directory, env=listing)
         library = os.path.join(directory, build['library'])
     elif system == 'cmake':
         # Out of the source tree, so the project's files stay as unpacked.
@@ -426,13 +568,22 @@ def main():
         run(['emcmake', 'cmake', '-S', directory, '-B', objects, '-DCMAKE_BUILD_TYPE=Release']
             + list(build.get('arguments') or []), env=compile_environment)
         run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)],
-            env=compile_environment)
+            env=listing)
         library = os.path.join(objects, build['library'])
     else:
         raise SystemExit('the manifest names a build system this script does not know: %s' % system)
     compile_seconds = time.time() - compile_started
     if not os.path.exists(library):
         raise SystemExit('the build left no %s' % build['library'])
+    compiles = compiles_of(lists, tree)
+    compiled = sorted(set().union(*(files or () for _, files in compiles)))
+    silent = sum(1 for _, files in compiles if files is None)
+    if not compiled:
+        raise SystemExit('no compile said which files of the source it read')
+    if silent:
+        print('%d of %d compiles did not say which files they read' % (silent, len(compiles)))
+    options = compile_options(compiles, tree)
+    lock.check('compile_options', options, 'set of compiler options', apart=options_apart)
 
     # ---- 4. the module ------------------------------------------------------
     toolchain = run(['emcc', '--version']).splitlines()[0]
@@ -463,7 +614,7 @@ def main():
     identity = hashlib.sha256(json.dumps([
         commit, [entry['sha256'] for entry in applied], host_commit, header_sha, toolchain,
     ] + built_with).encode()).hexdigest()[:10]
-    build_id = '%s-p%d-%s' % (commit[:7], len(applied), identity)
+    build_id = '%s-%s-%s' % (commit[:7], 'try' if arguments.trial else 'p%d' % len(applied), identity)
     out = os.path.join(arguments.work, 'out', arguments.core, build_id)
     if os.path.exists(out):
         shutil.rmtree(out)
@@ -519,6 +670,9 @@ def main():
         shutil.copy2(source, os.path.join(out, 'source', os.path.basename(source)))
     for entry in applied:
         shutil.copy2(os.path.join(REPO, entry['file']), os.path.join(out, 'source', os.path.basename(entry['file'])))
+    with open(os.path.join(out, 'compiled.json'), 'w', encoding='utf-8') as handle:
+        json.dump(compiled, handle, indent=0)
+        handle.write('\n')
     tree_bytes = int(run(['du', '-sb', tree]).split()[0])
     report = {
         'id': arguments.core,
@@ -545,6 +699,11 @@ def main():
         'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},
         'imports': imports,
         'license': manifest.get('license'),
+        'files_compiled': len(compiled),
+        'compile_options': options,
+        **({'trial': {'lock_differences': lock.differences,
+                      'options_apart': options_apart(lock.expected.get('compile_options') or {}, options)}}
+           if arguments.trial else {}),
         'checks': checks,
         'cost': {'compile_seconds': round(compile_seconds, 1), 'total_seconds': round(time.time() - started, 1),
                  'tree_bytes': tree_bytes},

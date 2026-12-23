@@ -27,8 +27,9 @@ in.
   and is free to ship with (`system_files`, put in the module there), the
   licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
-  source archive, the toolchain, and the list of what the module imports. A
-  build that finds something else stops.
+  source archive, the toolchain, the options its files are compiled with,
+  and the list of what the module imports. A build that finds something else
+  stops.
 - `patches/<id>/`, when a core has one, holds a change that is not on a
   mirror yet, one file each, applied in order, opening with what it
   changes, why, and how that was measured. None does today: every change is
@@ -36,24 +37,23 @@ in.
 - `packages/` holds our changes to the two cores RetroLab serves as
   packages built by hand, not by this factory: Flycast and PCSX2.
 - `tools/build/` builds: `build_core.py` is the one command;
-  `gather_objects.sh` stands where a makefile would link; `link_module.sh`
+  `gather_objects.sh` stands where a makefile would link; `files_read.py`
+  runs each compile and asks, apart, which files it reads; `link_module.sh`
   links a core with the host.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
-- `tools/update/` is the part of keeping the cores current that only reads:
-  `upstream_report.py` asks the service each original is on (GitHub, or
-  Codeberg) how many commits its default branch holds beyond the commit we
-  build, and from when. The workflow `upstream-report.yml` runs it every
-  Monday and writes the table into the run's summary.
+- `tools/update/` keeps the cores current: once a week, on one computer,
+  what each original did since the commit we build, which of it reaches us,
+  and an update tried beside the build in use before anything is taken. Its
+  `README.md` is the guide.
 - `tools/lab/` is for trying a built core by hand: a local page to play on
   and a match of two players through a netplay engine (these two run only
   inside the RetroLab application, whose code is not public), a tool that
   says where two states differ after a rollback, a probe of whether a loaded
-  state brings the save memory back, a tool that loads one build's state
-  into another build, a comparison of one match across JavaScript engines,
-  the debugging trial on mGBA, and `try_recipe.py`, a first look at a core
-  that has no manifest yet: it compiles the core from a source archive,
-  links it with the host and runs the checks, and says how far it got.
+  state brings the save memory back, a comparison of one match across
+  JavaScript engines, and `try_recipe.py`, a first look at a core that has no
+  manifest yet: it compiles the core from a source archive, links it with
+  the host and runs the checks, and says how far it got.
 
 ## Building a core
 
@@ -63,7 +63,8 @@ beside this one:
     python3 tools/build/build_core.py fceumm
 
 The artifact goes to `~/cores/work/out/<id>/<build id>/` unless `--work`
-says otherwise: the module (`.mjs` and `.wasm`), `report.json`, and
+says otherwise: the module (`.mjs` and `.wasm`), `report.json`,
+`compiled.json` (the source's files the compiler read), and
 `source/` with the source archives and the patches applied. The build id is
 the commit, the number of patches, and a summary of everything that went
 in: the commit, the patches, the host, the libretro header, the toolchain

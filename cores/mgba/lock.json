@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -fwrapv -pthread -O3 -DNDEBUG -std=c11": 119
+  },
   "imports": [
     "a.a",
     "a.b",

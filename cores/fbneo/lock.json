@@ -1,4 +1,8 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -std=gnu++98 -O3 -DNDEBUG -fomit-frame-pointer -fforce-addr": 1131,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -std=gnu99 -O3 -DNDEBUG -fomit-frame-pointer -fforce-addr": 72
+  },
   "imports": [
     "a.A",
     "a.B",

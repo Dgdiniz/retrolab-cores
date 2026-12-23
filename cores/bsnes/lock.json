@@ -1,4 +1,8 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O3": 17,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -std=c++17 -O3": 21
+  },
   "imports": [
     "a.A",
     "a.B",

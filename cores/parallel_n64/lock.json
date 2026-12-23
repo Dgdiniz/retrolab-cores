@@ -1,4 +1,9 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -fcommon -O3 -DNDEBUG -fno-common -flto": 282,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -fcommon -O3 -DNDEBUG -fno-common -fwrapv -flto": 16,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -std=c++11 -O3 -DNDEBUG -fno-common -flto": 2
+  },
   "imports": [
     "a.$",
     "a.$a",

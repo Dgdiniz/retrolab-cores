@@ -1,4 +1,8 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -std=gnu++98 -flto -O3 -fno-exceptions -fno-rtti -DNDEBUG": 10,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -std=gnu89 -flto -O3": 267
+  },
   "imports": [
     "a.a",
     "a.b",

@@ -1,4 +1,8 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -fvisibility-inlines-hidden -std=gnu++11 -O3 -DNDEBUG -fsigned-char -ffast-math -fno-strict-aliasing -fomit-frame-pointer -fvisibility=hidden -fcommon -fPIC -fno-common -flto": 130,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -std=gnu11 -O3 -DNDEBUG -fsigned-char -ffast-math -fno-strict-aliasing -fomit-frame-pointer -fvisibility=hidden -fcommon -fPIC -fno-common -flto": 140
+  },
   "imports": [
     "a.$",
     "a.$a",

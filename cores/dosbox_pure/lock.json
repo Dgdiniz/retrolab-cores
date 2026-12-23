@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-cxx-exceptions -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -std=gnu++11 -DNDEBUG -O2 -fno-ident -std=gnu++11 -fomit-frame-pointer -fexceptions -fvisibility=hidden -ffunction-sections -pthread": 113
+  },
   "imports": [
     "a.$",
     "a.A",

@@ -1,201 +1,184 @@
 #!/usr/bin/env python3
-"""How far each core's original has moved since the commit we build.
+"""How far each core's original has moved since the commit we build, and how
+much of that reaches a build of ours. The first step of the weekly update.
 
-usage: upstream_report.py [--json <file>] [--markdown <file>]
+usage: upstream_report.py [--json <file>] [--work <dir>] [--host <libretrolab dir>]
+                          [--core <id>]...
 
-For each manifest under cores/, it asks the service the original is on how
-many commits the original's default branch holds that the commit we build
-from does not, the date of each end, and whether our commit is still on that
-branch. It only reads, and writes nothing on any host: it is the part of the
-recurring update that only detects (the part that proposes an update needs
-to write into the mirrors).
+For each manifest under cores/, it asks the original's host for the newest
+commit of the default branch. For a core that moved, it brings that history
+to this computer (originals.py says where) and counts:
 
-An original is on GitHub when its manifest names it owner/name, and on
-another host when the name starts with the host, as in
-codeberg.org/owner/name (the rule build_core.py follows). Codeberg runs
-Forgejo, whose comparison of two commits answers only in a repository whose
-pull requests are open: there the figures come from its list of commits,
-which counts the commits on one side and not on the other.
+  - the commits since the one we build, and since the last look
+    (looked_at.json, written by upstream_changes.py --looked);
+  - how many of them can change our module: they touch a file our build reads,
+    a makefile, or another project's source the core carries;
+  - how many files our build reads differ between the two ends.
 
-The token is GITHUB_TOKEN, or, on a computer, the one `gh auth token` gives.
-Anonymous requests work too, within GitHub's limit of 60 an hour. Other hosts
-are asked without a token.
+Which files a build reads is a list the build itself writes (compiled.json,
+by tools/build/build_core.py). A core with no such build in the work folder
+is counted by every source file, and its row says so: building it once
+makes its row exact.
+
+The last line compares the libretro.h the host carries with the newest
+one of RetroArch's repository, where it comes from.
+
+It writes nothing on any host and changes nothing in this repository. The
+table is also kept in <work>/update/reports/, one file a day.
 """
 import argparse
+import concurrent.futures
 import datetime
 import json
 import os
-import re
 import subprocess
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-API = 'https://api.github.com'
-# The hosts besides GitHub an original may be on, each with the address of
-# its Forgejo's API.
-FORGEJO = {'codeberg.org': 'https://codeberg.org/api/v1'}
+import originals
+
+HEADER = {'origin': {'repository': 'libretro/RetroArch', 'commit': None}, 'path': 'libretro-common/include/libretro.h'}
 
 
-def token():
-    if os.environ.get('GITHUB_TOKEN'):
-        return os.environ['GITHUB_TOKEN']
-    try:
-        return subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-
-
-def get(path, auth):
-    request = urllib.request.Request(API + path, headers={
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'retrolab-cores-upstream-report',
-        **({'Authorization': 'Bearer ' + auth} if auth else {}),
-    })
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
-
-
-def origin_of(manifest_path):
-    """The original's repository and the commit we build, from a manifest."""
-    text = open(manifest_path, encoding='utf-8').read()
-    found = re.search(r'^origin:\s*\n\s+repository:\s*(\S+)\s*\n\s+commit:\s*([0-9a-f]{40})', text, re.M)
-    mirror = re.search(r'^mirror:\s*\n(?:\s+.*\n)*?\s+changes:\s*(\d+)', text, re.M)
-    if not found:
-        return None
-    return found.group(1), found.group(2), int(mirror.group(1)) if mirror else 0
-
-
-def ask_forgejo(api, path):
-    """What a Forgejo answers, and the number of items a list of its holds in
-    all, which it gives in a header."""
-    request = urllib.request.Request(api + path, headers={
-        'Accept': 'application/json',
-        'User-Agent': 'retrolab-cores-upstream-report',
-    })
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response), response.headers.get('X-Total-Count')
-
-
-def in_utc(stamp):
-    """A date as Forgejo writes it, in the committer's time zone, written in
-    UTC as GitHub writes it."""
-    moment = datetime.datetime.fromisoformat(stamp).astimezone(datetime.timezone.utc)
-    return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
-
-
-def report_forgejo(entry, host, name, commit):
-    """The figures of report_core, from a Forgejo: the commits on the branch
-    and not on ours, the newest of them, and the commits on ours and not on
-    the branch."""
-    api = FORGEJO[host]
-    lean = 'stat=false&verification=false&files=false'
-
-    def listed(tip, leaving_out):
-        items, total = ask_forgejo(api, '/repos/%s/commits?sha=%s&not=%s&limit=1&%s' % (
-            name, urllib.parse.quote(tip, safe=''), urllib.parse.quote(leaving_out, safe=''), lean))
-        return items, int(total)
-    try:
-        info, _ = ask_forgejo(api, '/repos/%s' % name)
-        branch = info['default_branch']
-        newer, ahead = listed(branch, commit)
-        _, behind = listed(commit, branch)
-        base, _ = ask_forgejo(api, '/repos/%s/git/commits/%s?%s' % (name, commit, lean))
-    except urllib.error.HTTPError as error:
-        entry['error'] = '%s answered %d' % (host, error.code)
+def report_core(manifest, newest, seen, work):
+    """What one core's row says."""
+    origin = manifest['origin']
+    entry = {'core': manifest['id'], 'original': origin['repository'], 'base': origin['commit'],
+             'our_changes': (manifest.get('mirror') or {}).get('changes', 0)}
+    if isinstance(newest, Exception):
+        entry['error'] = str(newest)
         return entry
-    status = {(False, False): 'identical', (True, False): 'ahead', (False, True): 'behind', (True, True): 'diverged'}
-    base_date = in_utc(base['commit']['committer']['date'])
+    entry['branch'], entry['newest'] = newest
+    if newest[1] == origin['commit']:
+        entry['ahead_by'] = 0
+        return entry
+    store = originals.history_of(manifest, newest[1], work)
+    base = origin['commit']
+    compiled = originals.compiled_by(manifest, work)
+    commits = originals.commits_between(store, base, newest[1])
+    files = originals.difference(store, base, newest[1])
+    kinds = originals.by_kind(files, compiled)
     entry.update({
-        'branch': branch,
-        'status': status[(ahead > 0, behind > 0)],
-        'ahead_by': ahead,
-        'base_date': base_date,
-        'head': newer[0]['sha'] if ahead else commit,
-        'head_date': in_utc(newer[0]['commit']['committer']['date']) if ahead else base_date,
-        'archived': info.get('archived', False),
+        'ahead_by': len(commits),
+        'on_branch': originals.is_ancestor(store, base, newest[1]),
+        'knows_files': compiled is not None,
+        'reaching': [commit['commit'] for commit in commits if originals.reaches(commit['files'], compiled)],
+        'files_that_differ': len(kinds.get(originals.COMPILED, [])),
+        'licence_files': sorted(path for path, _ in kinds.get(originals.LICENSED, [])),
+        'base_date': originals.git(store, 'show', '-s', '--format=%cs', base).strip(),
+        'newest_date': originals.git(store, 'show', '-s', '--format=%cs', newest[1]).strip(),
     })
+    look = seen.get(manifest['id'])
+    if look and originals.has_commit(store, look['commit']) and originals.is_ancestor(store, look['commit'], newest[1]):
+        entry['looked'] = look
+        entry['since_look'] = originals.count_between(store, look['commit'], newest[1])
     return entry
 
 
-def report_core(core, repository, commit, changes, auth):
-    entry = {'core': core, 'original': repository, 'base': commit, 'our_changes': changes}
-    parts = repository.split('/')
-    if len(parts) == 3:
-        if parts[0] not in FORGEJO:
-            entry['error'] = 'the report knows no host %s' % parts[0]
-            return entry
-        return report_forgejo(entry, parts[0], '%s/%s' % (parts[1], parts[2]), commit)
-    try:
-        info = get('/repos/%s' % repository, auth)
-        branch = info['default_branch']
-        compare = get('/repos/%s/compare/%s...%s' % (repository, commit, branch), auth)
-        base = get('/repos/%s/commits/%s' % (repository, commit), auth)
-    except urllib.error.HTTPError as error:
-        entry['error'] = 'GitHub answered %d' % error.code
-        return entry
-    head = compare['commits'][-1] if compare.get('commits') else None
-    entry.update({
-        'branch': branch,
-        'status': compare['status'],  # ahead, identical, diverged or behind
-        'ahead_by': compare['ahead_by'],
-        'base_date': base['commit']['committer']['date'],
-        'head': head['sha'] if head else commit,
-        'head_date': head['commit']['committer']['date'] if head else base['commit']['committer']['date'],
-        'archived': info.get('archived', False),
-    })
-    return entry
+def row(entry):
+    if 'error' in entry:
+        return '| %s | %s | | | | | | | %s |' % (entry['core'], entry['original'], entry['error'])
+    if entry['ahead_by'] == 0:
+        return None
+    note = []
+    if not entry['on_branch']:
+        note.append('our commit is not on %s' % entry['branch'])
+    if not entry['knows_files']:
+        note.append('counted by every source: build it here once')
+    if entry['licence_files']:
+        note.append('a licence file changed')
+    if entry['our_changes']:
+        note.append('%d of ours to carry' % entry['our_changes'])
+    if 'looked' in entry:
+        note.append('looked at on %s: %s' % (entry['looked']['day'], entry['looked']['words']))
+    return '| %s | %s | %d | %s | %d | %d | %s | %s | %s |' % (
+        entry['core'], entry['original'], entry['ahead_by'],
+        entry.get('since_look', entry['ahead_by']), len(entry['reaching']), entry['files_that_differ'],
+        entry['base_date'], entry['newest_date'], '; '.join(note))
 
 
-def markdown(entries):
-    lines = [
-        '| Core | Original | Commits since ours | Ours, from | Newest, from | Note |',
-        '|---|---|---|---|---|---|',
-    ]
-    for e in entries:
-        if 'error' in e:
-            lines.append('| %s | %s | | | | %s |' % (e['core'], e['original'], e['error']))
-            continue
-        note = []
-        if e['status'] == 'diverged':
-            note.append('our commit is not on %s' % e['branch'])
-        if e['archived']:
-            note.append('archived')
-        if e['our_changes']:
-            note.append('%d of ours to carry' % e['our_changes'])
-        lines.append('| %s | %s | %d | %s | %s | %s |' % (
-            e['core'], e['original'], e['ahead_by'], e['base_date'][:10], e['head_date'][:10], '; '.join(note)))
+def markdown(entries, header_line):
+    moved = [line for line in (row(entry) for entry in entries) if line]
+    still = [entry['core'] for entry in entries if entry.get('ahead_by') == 0]
+    lines = []
+    if moved:
+        lines += ['| Core | Original | Commits since ours | Since the last look | Can change our module | '
+                  'Files of ours that differ | Ours, from | Newest, from | Note |',
+                  '|---|---|---|---|---|---|---|---|---|'] + moved + ['']
+    lines.append('%d of %d cores are at their original\'s newest commit%s' % (
+        len(still), len(entries), ': %s.' % ', '.join(still) if still else '.'))
+    if header_line:
+        lines.append(header_line)
     return '\n'.join(lines) + '\n'
 
 
+def header_line_of(host, work):
+    """Whether the libretro.h the host is built with is still the newest."""
+    ours = os.path.join(host, 'host', 'include', 'libretro.h')
+    if not os.path.exists(ours):
+        return None
+    try:
+        branch, newest = originals.newest_of(HEADER['origin']['repository'])
+    except LookupError as error:
+        return 'libretro.h was not compared: %s' % error
+    folder = os.path.join(work, 'update', 'git', 'libretro.h')
+    if not os.path.exists(folder):
+        os.makedirs(folder)
+        originals.git(folder, 'init', '--quiet', '--bare')
+        originals.git(folder, 'remote', 'add', 'origin', originals.git_url_of(HEADER['origin']['repository']))
+        originals.git(folder, 'config', 'remote.origin.promisor', 'true')
+        originals.git(folder, 'config', 'remote.origin.partialclonefilter', 'blob:none')
+    originals.git(folder, 'fetch', '--quiet', '--no-tags', '--depth=1', '--filter=blob:none', 'origin', newest)
+    text = originals.git(folder, 'show', '%s:%s' % (newest, HEADER['path']))
+    kept = os.path.join(work, 'update', 'libretro.h')
+    with open(kept, 'w', encoding='utf-8') as handle:
+        handle.write(text)
+    apart = subprocess.run(['git', 'diff', '--no-index', '--numstat', ours, kept], capture_output=True, text=True).stdout.split()
+    if not apart:
+        return 'The host\'s libretro.h is the newest one (RetroArch, %s, %s).' % (branch, newest[:7])
+    return ('The host\'s libretro.h is not the newest one: RetroArch\'s (%s, %s) has %s lines the host\'s lacks, '
+            'and lacks %s it has. The newest is in %s.' % (branch, newest[:7], apart[0], apart[1], kept))
+
+
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description='How far each original has moved since the commit we build.')
     parser.add_argument('--json')
-    parser.add_argument('--markdown')
+    parser.add_argument('--work', default=originals.WORK)
+    parser.add_argument('--host', default=os.path.join(os.path.dirname(originals.REPO), 'libretrolab'))
+    parser.add_argument('--core', action='append')
     arguments = parser.parse_args()
-    auth = token()
-    entries = []
-    cores = os.path.join(REPO, 'cores')
-    for core in sorted(os.listdir(cores)):
-        manifest = os.path.join(cores, core, 'manifest.yaml')
-        if not os.path.exists(manifest):
-            continue
-        origin = origin_of(manifest)
-        if not origin:
-            entries.append({'core': core, 'original': '?', 'error': 'the manifest names no original commit'})
-            continue
-        entries.append(report_core(core, *origin, auth))
-    entries.sort(key=lambda e: (-(e.get('ahead_by') or 0), e['core']))
+
+    manifests = [manifest for manifest in originals.manifests() if not arguments.core or manifest['id'] in arguments.core]
+    seen = originals.looked_at()
+    repositories = sorted({manifest['origin']['repository'] for manifest in manifests})
+
+    def ask(repository):
+        try:
+            return originals.newest_of(repository)
+        except (LookupError, subprocess.TimeoutExpired) as error:
+            return LookupError(str(error))
+
+    # Two cores of one original share its repository here, so they are read
+    # one after the other; different originals side by side.
+    def read(repository):
+        return [report_core(manifest, newest[repository], seen, arguments.work)
+                for manifest in manifests if manifest['origin']['repository'] == repository]
+
+    with concurrent.futures.ThreadPoolExecutor(12) as pool:
+        newest = dict(zip(repositories, pool.map(ask, repositories)))
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        entries = [entry for group in pool.map(read, repositories) for entry in group]
+    entries.sort(key=lambda entry: (-len(entry.get('reaching') or []), -(entry.get('ahead_by') or 0), entry['core']))
+
+    text = markdown(entries, None if arguments.core else header_line_of(arguments.host, arguments.work))
+    if not arguments.core:
+        reports = os.path.join(arguments.work, 'update', 'reports')
+        os.makedirs(reports, exist_ok=True)
+        with open(os.path.join(reports, '%s.md' % datetime.date.today().isoformat()), 'w', encoding='utf-8') as handle:
+            handle.write(text)
     if arguments.json:
         with open(arguments.json, 'w', encoding='utf-8') as handle:
             json.dump(entries, handle, indent=2)
-    text = markdown(entries)
-    if arguments.markdown:
-        with open(arguments.markdown, 'w', encoding='utf-8') as handle:
-            handle.write(text)
+            handle.write('\n')
     sys.stdout.write(text)
 
 

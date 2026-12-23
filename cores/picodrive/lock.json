@@ -1,4 +1,10 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -O3 -DNDEBUG -flto": 102,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -O3 -DNDEBUG -flto -fno-strict-aliasing": 5,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -O3 -DNDEBUG -flto -fvisibility=hidden": 15,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -O3 -DNDEBUG -flto -g0 -O2 -fno-expensive-optimizations": 1
+  },
   "imports": [
     "a.a",
     "a.b",

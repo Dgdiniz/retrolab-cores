@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -O2 -flto -DNDEBUG -fno-strict-overflow": 59
+  },
   "imports": [
     "a.a",
     "a.b",

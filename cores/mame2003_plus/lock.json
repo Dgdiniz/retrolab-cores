@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -fomit-frame-pointer -fstrict-aliasing -fsigned-char -ffp-contract=off -O2 -DNDEBUG": 1886
+  },
   "imports": [
     "a.A",
     "a.B",

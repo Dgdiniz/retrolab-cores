@@ -1,4 +1,14 @@
 {
+  "compile_options": {
+    "-mno-nontrapping-fptoint -fvisibility=default -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -fPIC -ffile-prefix-map={tree}=azahar": 30,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -DNDEBUG -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -fstack-protector-strong -ffile-prefix-map={tree}=azahar": 335,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -DNDEBUG -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -fstack-protector-strong -fsized-deallocation -ffile-prefix-map={tree}=azahar": 29,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -ffile-prefix-map={tree}=azahar": 33,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -std=c++20 -fvisibility=default -ffile-prefix-map={tree}=azahar": 12,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++17 -fvisibility=default -O3 -ffile-prefix-map={tree}=azahar": 14,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fPIC -fvisibility=default -ffile-prefix-map={tree}=azahar": 175,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -ffile-prefix-map={tree}=azahar": 54
+  },
   "imports": [
     "a.$",
     "a.$a",

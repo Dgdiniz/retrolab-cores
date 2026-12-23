@@ -1,4 +1,8 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -fvisibility=default -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -msimd128 -ftree-vectorize -fPIC -ffast-math -O2 -DNDEBUG -ffunction-sections -fdata-sections": 56,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -fvisibility=default -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -msimd128 -ftree-vectorize -fPIC -ffast-math -O2 -DNDEBUG -ffunction-sections -fdata-sections -fno-strict-aliasing": 1
+  },
   "imports": [
     "a.a",
     "a.b",

@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -O2 -DNDEBUG -fno-strict-overflow -fwasm-exceptions": 98
+  },
   "imports": [
     "a.a",
     "a.b",

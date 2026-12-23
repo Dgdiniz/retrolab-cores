@@ -1,4 +1,7 @@
 {
+  "compile_options": {
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O3 -DNDEBUG -msimd128 -ftree-vectorize -fwrapv -fsigned-char -fPIC -fvisibility=hidden": 125
+  },
   "imports": [
     "a.$",
     "a.$a",

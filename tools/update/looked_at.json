@@ -1,0 +1,32 @@
+{
+  "gearcoleco": {
+    "commit": "06fd4bebcbe9e4c8d30a812a990476d5151cf1ab",
+    "day": "2026-12-23",
+    "words": "the debugger window of its desktop program"
+  },
+  "mame2003_plus": {
+    "commit": "70d288efa7893f651be48ac8ebe60cb7ef99550d",
+    "day": "2026-12-23",
+    "words": "a day's work on Namco NB-1 and Ameri Darts, undone the same day; what stays prepares drivers to come and changes no game yet"
+  },
+  "mednafen_psx_hw": {
+    "commit": "9b0bc49bedd154ed40fe30096d33d7a4cd5e314d",
+    "day": "2026-12-23",
+    "words": "tried beside the build in use: nothing changes for a player. The work is on Vulkan and Direct3D, and on the Final Fantasy VII patches of the core's Patch Manager, which the app does not offer"
+  },
+  "mgba": {
+    "commit": "d77f1f6be967d6b13d4a2798f0a24196194bbc29",
+    "day": "2026-12-23",
+    "words": "translations, the desktop program's installer and its scripting, which our build leaves out"
+  },
+  "parallel_n64": {
+    "commit": "2d21c2279804410d3cab61fbc2eb6dab8c629754",
+    "day": "2026-12-23",
+    "words": "RetroArch's upscalers on Vulkan and Direct3D 12, which a browser does not have"
+  },
+  "virtualjaguar": {
+    "commit": "972d654ee509c249c094a485f9297b2a05c94bd7",
+    "day": "2026-12-23",
+    "words": "the project's site"
+  }
+}
