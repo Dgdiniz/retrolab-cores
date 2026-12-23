@@ -57,6 +57,10 @@ commits are a set of patches gives the module those patches gave on the
 original. It is for comparing; a module the factory publishes names the
 commit it was built from.
 
+A core that draws with the graphics card (build: gpu: true) is linked with
+the host's WebGL 2 side, which gives it OpenGL ES 3.0 on a canvas of the
+page's. Its own options say which renderer it uses.
+
 The compile step runs the core's own makefile or CMake files and scripts: it
 is given no credential and nothing of this repository but the script that
 gathers the objects.
@@ -413,6 +417,8 @@ def main():
         built_with += ['ports', sorted(build['ports'])]
     if build.get('compile'):
         built_with += ['compile', build['compile']]
+    if build.get('gpu'):
+        built_with += ['gpu']
     system_files = build.get('system_files') or []
     if system_files:
         built_with += ['system_files', [[entry['from'], entry['to']] for entry in system_files]]
@@ -429,8 +435,8 @@ def main():
     module = os.path.join(out, '%s_rl.mjs' % arguments.core)
     link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
     link_environment.pop('EMCC_CFLAGS', None)
-    run([os.path.join(HERE, 'link_module.sh'), library, module] + list(build.get('link') or [])
-        + system_file_arguments(system_files, tree), env=link_environment)
+    run([os.path.join(HERE, 'link_module.sh'), library, module] + (['--gpu'] if build.get('gpu') else [])
+        + list(build.get('link') or []) + system_file_arguments(system_files, tree), env=link_environment)
     wasm = module[:-4] + '.wasm'
 
     # ---- 5. what the module imports -----------------------------------------
@@ -496,6 +502,7 @@ def main():
         'arguments': build.get('arguments') or [],
         'compile': build.get('compile') or [],
         'link': build.get('link') or [],
+        'gpu': bool(build.get('gpu')),
         'system_files': system_files,
         'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
         'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},

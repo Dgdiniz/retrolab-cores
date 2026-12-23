@@ -21,7 +21,9 @@ in.
   ships, such as zlib) its sources include when they compile, compiler options
   the core needs beyond its makefile's (given to every compile through
   `EMCC_CFLAGS`; one set in the terminal is ignored), how the module is
-  linked, the files of its own source the core reads from its system folder
+  linked, whether the core draws with the graphics card (`gpu`: the module
+  then gives it OpenGL ES 3.0 by WebGL 2, on a canvas the page hands over),
+  the files of its own source the core reads from its system folder
   and is free to ship with (`system_files`, put in the module there), the
   licence, and a game free to run when there is one.
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
