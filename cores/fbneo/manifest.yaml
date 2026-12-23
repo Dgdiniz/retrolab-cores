@@ -13,12 +13,12 @@ systems: [arcade, neogeo]
 
 origin:
   repository: libretro/FBNeo
-  commit: b59dfeaced5f1e5f20c7ce3dbc3d063361fab7a6
+  commit: c552b2da74caf7461ac4669975757ae16443da77
 
 mirror:
   repository: Dgdiniz/FBNeo
   branch: retrolab
-  commit: afee8d4488fd141c3dc81d9e617a87cba5b29046
+  commit: d02a62db30dc33551d7b2f5214023bc5605408d3
   changes: 1                    # our commits on top of the original's
 
 build:

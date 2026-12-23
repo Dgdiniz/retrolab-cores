@@ -14,7 +14,8 @@
 # (the output filters' memory, the DAC's panning and last samples, the
 # 32X's poll state, timers and PWM, the save memory in rollback states, the
 # place of the CD's music stream, or that there is none), so what follows a
-# loaded state repeats; and a disc is read from its file, where the content
+# loaded state repeats, each in a chunk numbered apart from the ones the
+# original will add next; and a disc is read from its file, where the content
 # override let it come in memory.
 id: picodrive
 systems: [megadrive, mastersystem, sega32x, segacd]
@@ -42,8 +43,8 @@ origin:
 mirror:
   repository: Dgdiniz/picodrive
   branch: retrolab
-  commit: c793e0d3dc1db72432ece11e5fdc0795677a6462
-  changes: 11                   # on the original's: libretro's six, then our five
+  commit: 81b850144a7e347baa2c15459b4dc1e20de5d268
+  changes: 12                   # on the original's: libretro's six, then our six
 
 build:
   kind: hosted

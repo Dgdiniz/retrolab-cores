@@ -10,9 +10,9 @@
     "words": "a day's work on Namco NB-1 and Ameri Darts, undone the same day; what stays prepares drivers to come and changes no game yet"
   },
   "mednafen_psx_hw": {
-    "commit": "9b0bc49bedd154ed40fe30096d33d7a4cd5e314d",
+    "commit": "6fbec7ddbba451a740305d19c1958cba1aa96a5a",
     "day": "2026-12-23",
-    "words": "tried beside the build in use: nothing changes for a player. The work is on Vulkan and Direct3D, and on the Final Fantasy VII patches of the core's Patch Manager, which the app does not offer"
+    "words": "tried beside the build in use: nothing changes for a player. The work is on Vulkan and Direct3D, and on the Final Fantasy VII patches of the core's Patch Manager, which the app does not offer; one more of those patches came the same day"
   },
   "mgba": {
     "commit": "d77f1f6be967d6b13d4a2798f0a24196194bbc29",
