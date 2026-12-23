@@ -65,6 +65,18 @@ The compile step runs the core's own makefile or CMake files and scripts: it
 is given no credential and nothing of this repository but the script that
 gathers the objects.
 
+A project may read its own revision from git, which an archive does not hold.
+One that says how a packed source names it reads it from files at the root of
+the source: the manifest gives them (build: tree_files:, each a path in the
+tree and the words of the file, in which {commit} stands for the commit the
+core is built from), and the build writes them before it compiles.
+
+A core that writes its source files' names into its code (__FILE__, in the
+messages it logs) would carry the folder it was built in, another at each
+build. The compiler options of a manifest (build: compile:) may name that
+folder as {tree}, for the option that has the compiler write another name in
+its place: -ffile-prefix-map={tree}=<name>.
+
 A core may need files of its own source in its system folder: a free BIOS,
 the configurations of the machines it emulates, its databases. The manifest
 names them (build: system_files:, each a path in the source and where it
@@ -253,6 +265,23 @@ def system_file_arguments(entries, tree):
     return arguments
 
 
+def write_tree_files(entries, tree, commit):
+    """Write the files a packed source of the project is expected to hold,
+    each at its path in the tree. A path that leaves the tree, or that the
+    source already holds, stops the build: these are files the project leaves
+    to whoever packs it, never a change to it."""
+    root = os.path.realpath(tree)
+    for path, words in sorted(entries.items()):
+        target = os.path.realpath(os.path.join(root, path))
+        if not target.startswith(root + os.sep):
+            raise SystemExit('a file to write is outside the source tree: %s' % path)
+        if os.path.lexists(target):
+            raise SystemExit('the source already holds %s' % path)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, 'w', encoding='utf-8') as handle:
+            handle.write(str(words).replace('{commit}', commit))
+
+
 class Lock:
     """What a build of this manifest must find, kept beside it."""
 
@@ -354,16 +383,21 @@ def main():
     # __TIME__). The compiler is told the time of the commit instead, so the
     # same source gives the same bytes whenever it is built.
     named = origin['commit'] if arguments.as_origin else commit
+    tree_files = build.get('tree_files') or {}
+    write_tree_files(tree_files, tree, named)
     named_archive = fetch_archive(origin['repository'], named, cache) if arguments.as_origin else archive
     source_time = commit_time_of(named_archive)
     compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
     # Emscripten adds what EMCC_CFLAGS holds to every compile and link: one
     # left in the terminal would change a build in silence. The compiler
     # options a core needs beyond its makefile's (build: compile:) are given
-    # this way, and only those.
+    # this way, and only those. The folder of this build has a name of its
+    # own, so the options that name it ({tree}) count for the build's identity
+    # as the manifest writes them.
     compile_environment.pop('EMCC_CFLAGS', None)
     if build.get('compile'):
-        compile_environment['EMCC_CFLAGS'] = ' '.join(build['compile'])
+        compile_environment['EMCC_CFLAGS'] = ' '.join(
+            option.replace('{tree}', os.path.realpath(tree)) for option in build['compile'])
     # Emscripten ships some libraries as ports, which the first build that
     # names one fetches and builds into the compiler's cache. A core whose own
     # sources include a port's headers when they compile names the port in its
@@ -419,6 +453,8 @@ def main():
         built_with += ['compile', build['compile']]
     if build.get('gpu'):
         built_with += ['gpu']
+    if tree_files:
+        built_with += ['tree_files', sorted(tree_files.items())]
     system_files = build.get('system_files') or []
     if system_files:
         built_with += ['system_files', [[entry['from'], entry['to']] for entry in system_files]]
@@ -501,6 +537,7 @@ def main():
         'draw_frames_run_again': bool(manifest.get('draw_frames_run_again')),
         'arguments': build.get('arguments') or [],
         'compile': build.get('compile') or [],
+        'tree_files': tree_files,
         'link': build.get('link') or [],
         'gpu': bool(build.get('gpu')),
         'system_files': system_files,

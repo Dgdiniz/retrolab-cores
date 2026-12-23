@@ -1,0 +1,133 @@
+# Nintendo 3DS (Azahar). Built from our mirror of the original project: the
+# original's commit of 21 Dec 2026 with 24 changes on top, on the mirror's
+# retrolab branch. Eighteen of them let it run in a browser: it compiles with
+# a 32-bit clang, for browser workers and with no encryption library, as one
+# archive; it draws with OpenGL ES 3.0, which is what WebGL 2 takes, with the
+# console's vertex programs run by the card; and it never waits for the
+# browser to compile a program: until one is ready, what it would draw is
+# drawn in two steps or left out for a few frames, and one that is ready is
+# kept when a state is loaded. The others tell the frontend the console's own
+# frame rate, end a game that can go no further, give the console the same
+# identity at every visit, read a game whose header alone says that it is
+# encrypted, set the console's language before the game asks for it, and save
+# a state without holding it whole in memory. Eight of the commits hold code
+# from GAEMBOY's patch for Azahar (DomenicoGonnelli/gaemboy-3ds-web,
+# GPL-3.0-or-later), and say so.
+# The package this build takes the place of was made from the EmulatorJS fork
+# at 62cfcfb.
+#
+# It draws with the graphics card, by the project's OpenGL renderer. The one
+# that works everything out in the processor is left out, as is Vulkan's, and
+# with them what OpenGL ES 3.0 has no way to do: the program that corrects the
+# lighting of some triangles, and shadow maps, whose surfaces are drawn lit.
+#
+# There is no recompiler for the browser: the console's processors run on
+# fastinterp, the interpreter the project gained in Sep 2026, which is what
+# makes the core fast enough. The module runs threads, so its page has to be
+# cross-origin isolated.
+#
+# No file is asked of the player. The console's fonts and its other shared
+# files are the free ones the project carries, and the console's own keys,
+# which the project can carry too, are left out (ENABLE_BUILTIN_KEYBLOB): a
+# game has to be decrypted already, and what needs the keys is missing, the
+# figures read by the pad and local wireless play among it.
+#
+# What a game saves is a folder of files under Azahar/sdmc in the save folder,
+# as on the console's memory card. A state takes 16 to 20 MB, and the core
+# opens it only when it was made by a build of the same commit, which the
+# files written into the source name (tree_files): with none, it would refuse
+# its own.
+id: azahar
+systems: [3ds]
+
+origin:
+  repository: azahar-emu/azahar
+  commit: 47578f8e8a46557774abd4d3b50d8b60d27ba694
+  submodules:
+    - {path: dist/compatibility_list, repository: azahar-emu/compatibility-list, commit: 6ec40d712a15a995bd9cbd36cf101e0c848feb85}
+    - {path: externals/boost, repository: azahar-emu/ext-boost, commit: 6a85c3100499e886e11c87a5c2109eedacea0a61}
+    - {path: externals/cryptopp, repository: cryptopp-modern/cryptopp-modern, commit: 8d92d788421483a43e09acf1cd4a2861cb2b8cab}
+    - {path: externals/dds-ktx, repository: septag/dds-ktx, commit: c3ca8febc2457ab5c581604f3236a8a511fc2e45}
+    - {path: externals/enet, repository: lsalzman/enet, commit: 2662c0de09e36f2a2030ccc2c528a3e4c9e8138a}
+    - {path: externals/faad2/faad2, repository: knik0/faad2, commit: 216f00e8ddba6f2c64caf481a04f1ddd78b93e78}
+    - {path: externals/fmt, repository: fmtlib/fmt, commit: e424e3f2e607da02742f73db84873b8084fc714c}
+    - {path: externals/inih/inih, repository: benhoyt/inih, commit: 5cc5e2c24642513aaa5b19126aad42d0e4e0923e}
+    - {path: externals/libretro-common/libretro-common, repository: libretro/libretro-common, commit: 7fc7feeddca391be65c94e6541381467684b814d}
+    - {path: externals/lodepng/lodepng, repository: lvandeve/lodepng, commit: 0b1d9ccfc2093e5d6620cd9a11d03ee6ff6705f5}
+    - {path: externals/microtar, repository: azahar-emu/microtar, commit: 5c8004c333ee227549dea21d8d48f775a91fc70f}
+    - {path: externals/nihstro, repository: neobrain/nihstro, commit: f4d8659decbfe5d234f04134b5002b82dc515a44}
+    # Not a submodule of the project's: elsewhere it comes with dynarmic, the
+    # recompiler, which writes no code for WebAssembly. This is its v1.4.1.
+    - {path: externals/robin-map, repository: Tessil/robin-map, commit: bd14e6830a1474fed9d2d03f5c3b0683d818d540}
+    - {path: externals/soundtouch, repository: azahar-emu/soundtouch, commit: 9ef8458d8561d9471dd20e9619e3be4cfe564796}
+    - {path: externals/teakra, repository: azahar-emu/teakra, commit: 91e69b880fd7e02892bae9bb06dd5d9a203d017a}
+    - {path: externals/xxHash, repository: Cyan4973/xxHash, commit: e626a72bc2321cd320e953a0ccf1584cad60f363}
+    - {path: externals/zstd, repository: facebook/zstd, commit: f8745da6ff1ad1e7bab384bd1f9d742439278e99}
+
+mirror:
+  repository: Dgdiniz/azahar
+  branch: retrolab
+  commit: 78f82b6e475127f4cc330e382a610105789e3bbb
+  changes: 24                   # our commits on top of the original's
+
+build:
+  kind: hosted
+  system: cmake
+  arguments:
+    - '-DCMAKE_C_FLAGS=-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm'
+    - '-DCMAKE_CXX_FLAGS=-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm'
+    - -DENABLE_GENERIC=ON
+    - -DENABLE_LIBRETRO=ON
+    - -DENABLE_OPENGL=ON
+    - -DENABLE_VULKAN=OFF
+    - -DENABLE_SOFTWARE_RENDERER=OFF
+    - -DENABLE_TESTS=OFF
+    - -DENABLE_LTO=OFF
+    - -DENABLE_MICROPROFILE=OFF
+    - -DENABLE_BUILTIN_KEYBLOB=OFF
+    - -DCITRA_WARNINGS_AS_ERRORS=OFF
+    - -DCITRA_USE_PRECOMPILED_HEADERS=OFF
+  target: azahar_libretro_web
+  library: src/citra_libretro/libazahar_libretro_web.a
+  # The core writes the names of its source files in what it logs.
+  compile: ['-ffile-prefix-map={tree}=azahar']
+  tree_files:
+    GIT-COMMIT: '{commit}'
+    GIT-TAG: unknown
+  gpu: true
+  link:
+    - -pthread
+    - -fwasm-exceptions
+    - -sSUPPORT_LONGJMP=wasm
+    - -sPTHREAD_POOL_SIZE=8
+    # A module with threads names its workers' script itself: run from a blob
+    # address, import.meta.url has no folder to find it in.
+    - -sUSE_ES6_IMPORT_META=0
+    - -sENVIRONMENT=web,worker
+    # The memory a game starts with: Super Mario 3D Land takes 574 MB as it
+    # loads, and the module holds 681 MB after a state is saved.
+    - -sINITIAL_MEMORY=603979776
+    - -sMAXIMUM_MEMORY=4294967296
+    - -sSTACK_SIZE=8388608
+    - -sDEFAULT_PTHREAD_STACK_SIZE=2097152
+
+# Azahar's files carry the GNU GPL version 2 or later notice and some the
+# version 3 or later one, as GAEMBOY's changes do, so the build is distributed
+# under version 3. FAAD2, its AAC decoder, is under version 2 or later and asks
+# for these words to be shown: "Code from FAAD2 is copyright (c) Nero AG,
+# www.nero.com". SoundTouch is under the GNU LGPL version 2.1 or later; Boost
+# and Crypto++ under the Boost licence; dds-ktx and xxHash under the two-clause
+# BSD licence; zstd, nihstro, inih and gamemode's header under the three-clause
+# one; lodepng under the zlib licence; fmt, json, cpp-httplib, microtar,
+# robin-map, enet, teakra, cityhash, libretro-common and three texture filters
+# under MIT; microprofile and glad's output are given to the public domain. The
+# free system files built into it come from B3n30/citra_system_archives, a
+# repository under the GNU GPL version 2, and their letters are drawn from
+# Montserrat, under the SIL Open Font License 1.1, and GNU Unifont, under the
+# GNU GPL version 2 or later with the font embedding exception.
+license:
+  spdx: GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSL-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND OFL-1.1 AND Zlib
+
+# No game free to run is at hand, and Node has no graphics card: the build is
+# checked, and the core is tested by hand with local games in a browser.
+test: {}
