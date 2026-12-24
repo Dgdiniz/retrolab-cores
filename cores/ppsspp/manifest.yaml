@@ -1,0 +1,136 @@
+# PlayStation Portable (PPSSPP). Built from our mirror of the original
+# project: its version 2.0.2, of 22 Dec 2026, with nine changes on top, on the
+# mirror's retrolab branch. Three let it run in a browser: it compiles with
+# Emscripten, does in place what it does elsewhere on threads of its own, and
+# draws with OpenGL ES 3.0, which is what WebGL 2 takes. Three make it fast
+# enough: the recompiler PlayAgain wrote for its own PSP core, which turns the
+# blocks of code a game runs most into WebAssembly while the rest goes on
+# interpreted; the dot products of the console's vector unit, worked out four
+# at once; and a draw's vertices, decoded one step at a time. The others leave
+# the console's firmware on the disc, give the console the same identity at
+# every visit, and end a game that can go no further, with why. Five of the
+# commits hold code from PlayAgain's PPSSPP for the browser
+# (https://playagain.app/cores/ppsspp/README.md, GPL-3.0-or-later), and say so.
+#
+# It draws with the graphics card, by the project's OpenGL renderer. The module
+# has one thread, so its page need not be isolated from other sites.
+#
+# No file is asked of the player. PPSSPP does the work of the console's
+# firmware itself, and carries fonts of its own in place of the console's; a
+# game whose disc has the console's takes them from it when it first asks for
+# one.
+#
+# What a game saves is a folder for each save under PSP/SAVEDATA in the save
+# folder, as on the console's memory stick. A state takes 34 to 42 MB.
+#
+# The port has no way to change discs: a game of two goes no further than its
+# first.
+id: ppsspp
+systems: [psp]
+
+origin:
+  repository: hrydgard/ppsspp
+  commit: facf1f401c5fe1cf56c66463352c80ec1f2f7419
+  submodules:
+    - {path: libretro/libretro-common, repository: libretro/libretro-common, commit: 4ed412f88fedd38750c898f75178b4f7d15274fb}
+    - {path: ext/armips, repository: Kingcom/armips, commit: 62adab4ef30da765f5cf22a451eb08a59c54dc8b}
+    - {path: ext/glslang, repository: hrydgard/glslang, commit: 50e0708ec3a5c16020c4f845c654b80b8edb80bd}
+    - {path: ext/SPIRV-Cross, repository: KhronosGroup/SPIRV-Cross, commit: f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7}
+    - {path: ext/miniupnp, repository: miniupnp/miniupnp, commit: 27d13ca9beeb5541f5fbf11959dced03dac39972}
+    - {path: ext/zstd, repository: facebook/zstd, commit: 916e8e70b33317d469a41ee837e47317807815c8}
+    - {path: ext/cpu_features, repository: google/cpu_features, commit: fd4ffc1632db7b4e763bd28ffa6fc9d761cf3587}
+    - {path: ext/rcheevos, repository: RetroAchievements/rcheevos, commit: eea6461f172d37d36b0d56568f13a505e0a9fd86}
+    - {path: ext/libchdr, repository: rtissera/libchdr, commit: 47d794151b2b64f6aba60304e6480f4f5a2bc24b}
+    - {path: ext/lua, repository: hrydgard/ppsspp-lua, commit: 7648485f14e8e5ee45e8e39b1eb4d3206dbd405a}
+    - {path: ext/aemu_postoffice, repository: Kethen/aemu_postoffice, commit: 530b83579ca555b8ed8a01b787207aadb4933dba}
+    - {path: ext/libadrenotools, repository: hrydgard/libadrenotools, commit: 8e71ddf1370719d814fb795666ac747ac9f77149}
+    - {path: ext/OpenXR-SDK, repository: KhronosGroup/OpenXR-SDK, commit: be392bf6949adeeabad5082aa79d12aacbda781f}
+    - {path: ext/rapidjson, repository: Tencent/rapidjson, commit: 73063f5002612c6bf64fe24f851cd5cc0d83eef9}
+
+mirror:
+  repository: Dgdiniz/ppsspp
+  branch: retrolab
+  commit: d10ba6baff1b09490923066fe2a67d7f2113b965
+  changes: 9
+
+build:
+  kind: hosted
+  directory: libretro
+  arguments:
+    - platform=emscripten
+    # The makefile's own, less -pthread. armips, its assembler, takes the C++
+    # library's file system instead of a submodule of its own.
+    - PLATCFLAGS=-msimd128 -msse3 -mssse3 -msse4.1 -D__EMSCRIPTEN__ -DNO_MMAP -DARMIPS_USE_STD_FILESYSTEM
+    # Where it knows no architecture it takes a PC's, and its -m32 with it.
+    - CPUFLAGS=-D_ARCH_32
+  library: libppsspp_libretro.a
+  # The whole program optimised at once. The core writes the names of its
+  # source files in what it logs.
+  compile: [-flto, '-ffile-prefix-map={tree}=ppsspp']
+  # The revision the core says it is of, as the project has a packed source
+  # give it.
+  tree_files:
+    git-version.cpp: |
+      const char *PPSSPP_GIT_VERSION = "{commit}";
+      #define PPSSPP_GIT_VERSION_NO_UPDATE 1
+  gpu: true
+  link:
+    - -flto
+    - -msimd128
+    # The recompiler makes a module of each batch of blocks, whose functions go
+    # in this module's table.
+    - -sALLOW_TABLE_GROWTH=1
+    - --js-library
+    - '{tree}/Core/MIPS/Wasm/pa_wasmjit.js'
+    - -sSTACK_SIZE=4194304
+    - -sINITIAL_MEMORY=268435456
+    - -sMAXIMUM_MEMORY=4294967296
+  system_files:
+    # What PPSSPP knows of each game, and the letters and the buttons of the
+    # console's own windows.
+    - {from: assets/compat.ini, to: PPSSPP/compat.ini}
+    - {from: assets/ppge_atlas.meta, to: PPSSPP/ppge_atlas.meta}
+    - {from: assets/ppge_atlas.zim, to: PPSSPP/ppge_atlas.zim}
+    # The console's 18 fonts, which many games write their texts with. These
+    # are the project's own; a disc that carries the console's gives them.
+    - {from: assets/flash0/font/jpn0.pgf, to: PPSSPP/flash0/font/jpn0.pgf}
+    - {from: assets/flash0/font/kr0.pgf, to: PPSSPP/flash0/font/kr0.pgf}
+    - {from: assets/flash0/font/ltn0.pgf, to: PPSSPP/flash0/font/ltn0.pgf}
+    - {from: assets/flash0/font/ltn1.pgf, to: PPSSPP/flash0/font/ltn1.pgf}
+    - {from: assets/flash0/font/ltn2.pgf, to: PPSSPP/flash0/font/ltn2.pgf}
+    - {from: assets/flash0/font/ltn3.pgf, to: PPSSPP/flash0/font/ltn3.pgf}
+    - {from: assets/flash0/font/ltn4.pgf, to: PPSSPP/flash0/font/ltn4.pgf}
+    - {from: assets/flash0/font/ltn5.pgf, to: PPSSPP/flash0/font/ltn5.pgf}
+    - {from: assets/flash0/font/ltn6.pgf, to: PPSSPP/flash0/font/ltn6.pgf}
+    - {from: assets/flash0/font/ltn7.pgf, to: PPSSPP/flash0/font/ltn7.pgf}
+    - {from: assets/flash0/font/ltn8.pgf, to: PPSSPP/flash0/font/ltn8.pgf}
+    - {from: assets/flash0/font/ltn9.pgf, to: PPSSPP/flash0/font/ltn9.pgf}
+    - {from: assets/flash0/font/ltn10.pgf, to: PPSSPP/flash0/font/ltn10.pgf}
+    - {from: assets/flash0/font/ltn11.pgf, to: PPSSPP/flash0/font/ltn11.pgf}
+    - {from: assets/flash0/font/ltn12.pgf, to: PPSSPP/flash0/font/ltn12.pgf}
+    - {from: assets/flash0/font/ltn13.pgf, to: PPSSPP/flash0/font/ltn13.pgf}
+    - {from: assets/flash0/font/ltn14.pgf, to: PPSSPP/flash0/font/ltn14.pgf}
+    - {from: assets/flash0/font/ltn15.pgf, to: PPSSPP/flash0/font/ltn15.pgf}
+    # The words of the console's own windows (saving, loading, a message), in
+    # each language it has. Its Portuguese is given Brazil's.
+    - {from: assets/lang/de_DE.ini, to: PPSSPP/lang/de_DE.ini}
+    - {from: assets/lang/en_US.ini, to: PPSSPP/lang/en_US.ini}
+    - {from: assets/lang/es_ES.ini, to: PPSSPP/lang/es_ES.ini}
+    - {from: assets/lang/fr_FR.ini, to: PPSSPP/lang/fr_FR.ini}
+    - {from: assets/lang/it_IT.ini, to: PPSSPP/lang/it_IT.ini}
+    - {from: assets/lang/ja_JP.ini, to: PPSSPP/lang/ja_JP.ini}
+    - {from: assets/lang/ko_KR.ini, to: PPSSPP/lang/ko_KR.ini}
+    - {from: assets/lang/nl_NL.ini, to: PPSSPP/lang/nl_NL.ini}
+    - {from: assets/lang/pt_BR.ini, to: PPSSPP/lang/pt_PT.ini}
+    - {from: assets/lang/ru_RU.ini, to: PPSSPP/lang/ru_RU.ini}
+    - {from: assets/lang/zh_CN.ini, to: PPSSPP/lang/zh_CN.ini}
+    - {from: assets/lang/zh_TW.ini, to: PPSSPP/lang/zh_TW.ini}
+
+# aemu_postoffice is under version 3 of the GNU GPL alone, so the whole build
+# is distributed under it.
+license:
+  spdx: GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND BSL-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND Libpng AND Zlib
+
+# No game free to run is at hand, and Node has no graphics card: the build is
+# checked, and the core is tested by hand with local games in a browser.
+test: {}

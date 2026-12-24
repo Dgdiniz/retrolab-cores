@@ -128,8 +128,8 @@ someone looked at, the day, and what was decided.
 
 ## The cores that draw with the graphics card
 
-`azahar`, `mednafen_psx_hw`, `mupen64plus_next` and `parallel_n64` draw in a
-page. `compare_builds.mjs` serves the page and waits for its answer:
+`azahar`, `mednafen_psx_hw`, `mupen64plus_next`, `parallel_n64` and `ppsspp`
+draw in a page. `compare_builds.mjs` serves the page and waits for its answer:
 `--browser "<command>"` names a command that opens an address in a browser
 with a graphics card, which `try_update.py` passes on. A core that can also
 draw by the processor (`mednafen_psx_hw`) has games listed both ways, by

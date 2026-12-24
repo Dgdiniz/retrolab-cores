@@ -95,7 +95,9 @@ A core that writes its source files' names into its code (__FILE__, in the
 messages it logs) would carry the folder it was built in, another at each
 build. The compiler options of a manifest (build: compile:) may name that
 folder as {tree}, for the option that has the compiler write another name in
-its place: -ffile-prefix-map={tree}=<name>.
+its place: -ffile-prefix-map={tree}=<name>. The link's options (build: link:)
+may name it too, for a file of the source that goes in the module there:
+--js-library {tree}/<path>.
 
 A core may need files of its own source in its system folder: a free BIOS,
 the configurations of the machines it emulates, its databases. The manifest
@@ -622,8 +624,9 @@ def main():
     module = os.path.join(out, '%s_rl.mjs' % arguments.core)
     link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
     link_environment.pop('EMCC_CFLAGS', None)
+    link_options = [option.replace('{tree}', os.path.realpath(tree)) for option in build.get('link') or []]
     run([os.path.join(HERE, 'link_module.sh'), library, module] + (['--gpu'] if build.get('gpu') else [])
-        + list(build.get('link') or []) + system_file_arguments(system_files, tree), env=link_environment)
+        + link_options + system_file_arguments(system_files, tree), env=link_environment)
     wasm = module[:-4] + '.wasm'
 
     # ---- 5. what the module imports -----------------------------------------
