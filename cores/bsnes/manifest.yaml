@@ -1,9 +1,12 @@
 # Super Nintendo. Built from our mirror of the original project: the
-# original's newest commit, with our change on top, on the mirror's retrolab
-# branch: a libco backend for Emscripten, on Asyncify, without which the
-# first frame never ends (libco fell back to a backend Emscripten cannot
-# run). The package's build uses Emscripten's fibers instead, which have no
-# co_serializable, so saving a state there aborts the module.
+# original's newest commit, with our two changes on top, on the mirror's
+# retrolab branch. One is a libco backend for Emscripten, on Asyncify,
+# without which the first frame never ends (libco fell back to a backend
+# Emscripten cannot run). The package's build uses Emscripten's fibers
+# instead, which have no co_serializable, so saving a state there aborts the
+# module. The other writes the game's save to its file about once a second
+# while the game runs: bsnes writes it only as the game is unloaded, and a
+# page whose tab is closed or reloaded never unloads it.
 id: bsnes
 systems: [snes]
 
@@ -14,8 +17,8 @@ origin:
 mirror:
   repository: Dgdiniz/bsnes-libretro
   branch: retrolab
-  commit: 272c52a8b05b8785bed330b17f8fb847d39f502f
-  changes: 1                    # our commits on top of the original's
+  commit: 028c3ca4bcf8827577d7c4aaae0d4a069f829ea4
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted

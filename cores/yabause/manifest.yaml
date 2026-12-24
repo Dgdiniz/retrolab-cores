@@ -1,9 +1,17 @@
-# Saturn (Yabause). Built from the original project's newest commit, with
-# none of our changes: the libretro makefile builds it without threads when
-# told, and the core reads CHD images itself. Today's package was built from
-# the EmulatorJS fork at 7b612a6, on the original's commit of 20 Dec 2025
-# (65af22e); the original has since fixed CHD reads past a stored pregap and
-# the lead-out, and given 2048-, 2336- and 2324-byte sectors a raw layout.
+# Saturn (Yabause). Built from our mirror of the original project: the
+# original's newest commit, with our change on top, on the mirror's retrolab
+# branch. It writes the console's backup memory, where the games save, to
+# its file while the game runs, when the game has written in it, and before
+# a reset. The libretro port wrote it only as the game is unloaded, which a
+# page whose tab is closed or reloaded never does, and a reset, which makes
+# the machine again from that file, lost what had been saved since the game
+# was opened.
+#
+# The libretro makefile builds it without threads when told, and the core
+# reads CHD images itself. Today's package was built from the EmulatorJS
+# fork at 7b612a6, on the original's commit of 20 Dec 2025 (65af22e); the
+# original has since fixed CHD reads past a stored pregap and the lead-out,
+# and given 2048-, 2336- and 2324-byte sectors a raw layout.
 # Its states do not repeat what followed the save: the timing it carries from
 # one line to the next is written and read back otherwise, and some is not
 # written at all (the list is in its memory.c), so it runs here to play.
@@ -13,6 +21,12 @@ systems: [saturn]
 origin:
   repository: libretro/yabause
   commit: 80f30ebb54f5799b5eab577cef4fffb94c9f5ece
+
+mirror:
+  repository: Dgdiniz/yabause
+  branch: retrolab
+  commit: d3e074e7b92d90ae564931fba38dd5fc22c96ab0
+  changes: 1                    # our commits on top of the original's
 
 build:
   kind: hosted
