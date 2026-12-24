@@ -136,6 +136,30 @@ with a graphics card, which `try_update.py` passes on. A core that can also
 draw by the processor (`mednafen_psx_hw`) has games listed both ways, by
 their `"options"`.
 
+## The emulator that is no libretro core
+
+`pcsx2` has no host to drive it, so it brings its own comparison,
+`cores/pcsx2/compare.mjs`, which `try_update.py` finds by the manifest's
+`compare:`. It presses no button: the console runs in threads of its own, which
+take a press a frame sooner or later from one run to the next. It compares the
+console's start and the game's opening, then what follows a savestate, which is
+also how it learns whether players' states still open. To compare a game from
+inside, list savestates of the build in use in `games.json`:
+
+    { "pcsx2": [ { "game": "/games/x.iso",
+                   "system": { "bios.bin": "/bios/ps2.bin" },
+                   "states": [ "/states/x-first-room.p2s" ] } ] }
+
+The build in use runs everything twice, and a frame in which it does not repeat
+itself is left to the pictures. It needs a browser with WebGPU and a graphics
+card.
+
+The app takes it as one archive, and it refuses by itself a savestate it cannot
+read, so `cores:adopt` has no `--states` for it:
+
+    npm run cores:adopt -- pcsx2 --dry-run
+    npm run cores:adopt -- pcsx2
+
 ## The tests of these commands
 
     python3 tools/update/test_update.py

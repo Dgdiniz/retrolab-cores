@@ -1,0 +1,130 @@
+# Sony PlayStation 2 (PCSX2, by TabStationToo). This is no libretro core: it
+# is PCSX2 brought to the browser by an independent project, with recompilers
+# that write WebAssembly, a renderer on WebGPU, and a page of its own. What is
+# built here is the emulator without that page: the app calls its functions
+# (pcsx2web_*) and draws its pictures.
+#
+# Built from our mirror of that project: its commit of 16 Nov 2026 with our
+# changes on top, on the mirror's retrolab branch. For the app, a page can
+# pause the machine and press its reset button, the internal resolution goes
+# up to four times the console's, and a source with no history says which
+# commit it is. For the games, six corrections come from PlayAgain, another
+# project on the same emulator: to textures whose palette stays on the card,
+# to clip targets and blending, and to the code written for the second vector
+# unit. The other three are ours: the first vector unit cuts its results, as
+# the console's does, in the games that check them bit by bit; the card gets
+# its work in small parts from a game that reads its picture back in every
+# frame; and in a game the list names for it (Valkyrie Profile 2) such a read
+# gives what the one before it found, so nothing waits for the card.
+#
+# The console's BIOS is the player's, and nothing starts without it. A game is
+# read from its file in pieces, by a worker (disc-worker.js) the page starts.
+# The machine runs in 12 threads and takes 512 MB of memory as it starts, 2 GB
+# at the most, so its page has to be isolated from other sites.
+id: pcsx2
+systems: [ps2]
+
+origin:
+  repository: TabStationToo/TabStationToo
+  commit: d76ba9ff3e94093e6982408f08329b40cb553141
+
+mirror:
+  repository: Dgdiniz/TabStationToo
+  branch: retrolab
+  commit: afb00eb0cdce9670ae23bde9b620238182711b29
+  changes: 12                   # our commits on top of the original's
+
+build:
+  kind: standalone
+  system: cmake
+  # What the project itself builds with: with CMake 3, libzip is configured
+  # with no size for a file's offset, and does not compile.
+  tools:
+    emsdk: 35ff8a6d150541276abbc6bae512ca90bcfbe220
+    emscripten: 6.0.12
+    cmake: 4.4.4
+    ninja: 1.13.2
+  # WebGPU's C interface, which Emscripten fetches at the version it names.
+  ports: [emdawnwebgpu]
+  # What the emulator is linked with, built by the project's script. Each
+  # address is the one that script would download from.
+  libraries:
+    script: tools/wasm/build-dependencies-wasm.sh
+    downloads: deps-build-wasm
+    into: deps-wasm
+    archives:
+      - https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
+      - https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz
+      - https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.0/libjpeg-turbo-3.2.0.tar.gz
+      - https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58/libpng-1.6.58.tar.xz
+      - https://download.sourceforge.net/libpng-apng/libpng-1.6.58-apng.patch.gz
+      - https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
+      - https://libsdl.org/release/SDL3-3.4.18.tar.gz
+      - https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz
+      - https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+      - https://github.com/sammycage/plutovg/archive/v1.3.3/plutovg-1.3.3.tar.gz
+      - https://github.com/sammycage/plutosvg/archive/v0.0.8/plutosvg-0.0.8.tar.gz
+      - https://github.com/biojppm/rapidyaml/releases/download/v0.12.1/rapidyaml-0.12.1-src.tgz
+  arguments:
+    - -GNinja
+    - '-DCMAKE_PREFIX_PATH={tree}/deps-wasm'
+    - '-DCMAKE_FIND_ROOT_PATH={tree}/deps-wasm'
+    - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    - -DENABLE_TESTS=OFF
+    - -DENABLE_GSRUNNER=OFF
+  target: pcsx2-wasm
+  # The emulator and its libraries write the names of their source files in
+  # what they log.
+  compile: ['-ffile-prefix-map={tree}=tabstationtoo']
+  # The commit the emulator says it is of.
+  tree_files:
+    GIT-COMMIT: '{commit}'
+  files:
+    - {from: bin/pcsx2-wasm.js}
+    - {from: bin/pcsx2-wasm.wasm}
+    # The database of what each game needs, fonts, and the renderer's shaders.
+    - {from: bin/pcsx2-wasm.data}
+    # What reads the disc: a worker the page starts.
+    - {from: '{tree}/pcsx2-wasm/web/disc-worker.js'}
+    - {from: '{tree}/COPYING.GPLv3', to: license.txt}
+  package: pcsx2.data
+  # What the app calls.
+  exports:
+    - _pcsx2web_audio
+    - _pcsx2web_audio_start
+    - _pcsx2web_boot_disc
+    - _pcsx2web_change_disc
+    - _pcsx2web_disc_block
+    - _pcsx2web_disc_change_result
+    - _pcsx2web_frame
+    - _pcsx2web_load_state
+    - _pcsx2web_memcard
+    - _pcsx2web_memcard_status
+    - _pcsx2web_pad
+    - _pcsx2web_pad_input
+    - _pcsx2web_paused
+    - _pcsx2web_reset
+    - _pcsx2web_save_state
+    - _pcsx2web_set_crisp
+    - _pcsx2web_set_ee_cycle_rate
+    - _pcsx2web_set_paused
+    - _pcsx2web_set_tv_shader
+    - _pcsx2web_set_upscale
+    - _pcsx2web_speed
+    - _pcsx2web_state
+    - _pcsx2web_state_result
+    - _pcsx2web_stop
+    - _pcsx2web_surface_size
+    - _pcsx2web_vsync_count
+
+license:
+  spdx: GPL-3.0-or-later
+
+# What the weekly update compares two builds of it with, a file beside this one.
+compare: compare.mjs
+
+# Nothing free to run starts without the console's BIOS, so the build alone is
+# checked here: what the module gives the page, and that the linker turned no
+# call into a trap. The rest is tried by hand in a browser, with a BIOS and
+# games of whoever tries.
+test: {}

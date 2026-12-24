@@ -1,9 +1,10 @@
 # Packages
 
-Two of the cores RetroLab serves are not built by this factory: they are
+Before this factory built them, two of the cores RetroLab serves were
 packages built by hand from other projects' ports to the browser, each with
-one change of ours. The changes are here, in a folder named after the core,
-each under the licence of the code it changes.
+one change of ours. The site serves them until it takes the factory's builds
+of both (`cores/flycast` and `cores/pcsx2`). The changes are here, in a
+folder named after the core, each under the licence of the code it changes.
 
 ## Flycast (Dreamcast)
 
@@ -29,6 +30,7 @@ The package is TabStationToo (`TabStationToo/TabStationToo` at
 `pcsx2/pause-reset.patch`, applied at that commit with `git apply`, adds to
 `pcsx2-wasm/Main.cpp` and `pcsx2-wasm/CMakeLists.txt` functions to pause
 and resume the machine and to press the console's reset button, and lets the
-internal resolution go up to four times the console's.
+internal resolution go up to four times the console's. In the factory's
+build the same changes are commits on our mirror.
 
 GNU GPL version 3, as TabStationToo.

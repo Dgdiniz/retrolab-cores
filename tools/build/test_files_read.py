@@ -42,6 +42,17 @@ class Question(unittest.TestCase):
             question(['clang', '-c', 'x.c', '-o', 'x.o', '-MMD', '-MP', '-MF', 'x.d', '-MTx.o', '-MQ', 'x.o']),
             ['clang', 'x.c', '-M'])
 
+    def test_a_precompiled_header_is_not_written_again(self):
+        self.assertEqual(
+            question(['clang', '-Xclang', '-emit-pch', '-Xclang', '-include', '-Xclang', 'pch.hxx', '-x', 'c++-header',
+                      '-opch.hxx.pch', '-c', 'pch.hxx.cxx']),
+            ['clang', '-Xclang', '-include', '-Xclang', 'pch.hxx', '-x', 'c++-header', 'pch.hxx.cxx', '-M'])
+
+    def test_where_the_compile_writes_is_dropped_however_it_is_said(self):
+        for output in (['-o', 'x.o'], ['-ox.o'], ['-oout/x.o']):
+            self.assertEqual(question(['clang', '-c', 'x.c', *output, '-objcmt-migrate-all']),
+                             ['clang', 'x.c', '-objcmt-migrate-all', '-M'])
+
     def test_what_compiles_nothing_is_not_asked_about(self):
         for command in (['clang', '--version'], ['clang', '-E', 'x.c'], ['clang', 'x.o', '-o', 'x']):
             self.assertIsNone(question(command))

@@ -38,9 +38,14 @@ whoever runs this, so it is kept out of the repository
                       "frames": 3600, "seed": 1, "online": true } ] }
 
 Only "game" has to be there. "opening" is what is pressed by turns in the
-first seconds: an arcade game wants its coin first, ["select", "start", "a"]. app.json (<work>/update/app.json) says what the
-app that runs the cores has of each: the build, and the options it starts it
-with, which a game's own come over.
+first seconds: an arcade game wants its coin first, ["select", "start", "a"].
+An emulator that is no libretro core brings its own comparison (compare: in
+its manifest, a file beside it), which presses nothing: "states" names
+savestates of the build in use, made inside the game, that it goes on from.
+
+app.json (<work>/update/app.json) says what the app that runs the cores has
+of each: the build, and the options it starts it with, which a game's own
+come over.
 
     { "gambatte": { "build": "3941e68-p0-74c907ec7f",
                     "options": { "gambatte_gb_colorization": "internal" } } }
@@ -147,18 +152,20 @@ def named(files):
     return ['%s=%s' % pair for pair in (files or {}).items()]
 
 
-def compare(manifest, in_use, trial, game, number, arguments, given):
-    """Runs one game on both builds; returns the lines to report."""
-    core = manifest['id']
-    options = dict(given, **(game.get('options') or {}))
-    out = os.path.join(arguments.work, 'update', core, 'game-%d' % number)
-    command = ['node', os.path.join(originals.HERE, 'compare_builds.mjs'), in_use, trial, game['game'],
-               '--host', arguments.host, '--out', out]
-    for name in ('name', 'frames', 'after', 'seed', 'limit'):
+def comparison(manifest, in_use, trial, game, out, arguments, options):
+    """The command that runs one game on both builds."""
+    own = manifest.get('compare')
+    tool = os.path.join(originals.REPO, 'cores', manifest['id'], own) if own else os.path.join(originals.HERE, 'compare_builds.mjs')
+    command = ['node', tool, in_use, trial, game['game'], '--out', out]
+    if not own:
+        command += ['--host', arguments.host]
+        if game.get('opening'):
+            command += ['--opening', ','.join(game['opening'])]
+    for name in ('frames', 'after', 'limit') if own else ('name', 'frames', 'after', 'seed', 'limit'):
         if name in game:
             command += ['--%s' % name, str(game[name])]
-    if game.get('opening'):
-        command += ['--opening', ','.join(game['opening'])]
+    for word in game.get('states') or [] if own else []:
+        command += ['--state', word]
     for word in named(game.get('system')):
         command += ['--system', word]
     for word in named(game.get('beside')):
@@ -167,7 +174,15 @@ def compare(manifest, in_use, trial, game, number, arguments, given):
         command += ['--option', word]
     if arguments.browser:
         command += ['--browser', arguments.browser]
-    result = subprocess.run(command, capture_output=True, text=True)
+    return command
+
+
+def compare(manifest, in_use, trial, game, number, arguments, given):
+    """Runs one game on both builds; returns the lines to report."""
+    core = manifest['id']
+    options = dict(given, **(game.get('options') or {}))
+    out = os.path.join(arguments.work, 'update', core, 'game-%d' % number)
+    result = subprocess.run(comparison(manifest, in_use, trial, game, out, arguments, options), capture_output=True, text=True)
     lines = result.stdout.strip().splitlines()
     if result.returncode != 0:
         # What it says as it goes ("  [12 s] ...") is not why it failed.
@@ -197,6 +212,17 @@ def compare(manifest, in_use, trial, game, number, arguments, given):
 def size_line(before, after):
     change = (after / before - 1) * 100
     return '%d bytes, %s%.1f%% of the build in use' % (after, '+' if change >= 0 else '', change)
+
+
+def linked_with(before, after):
+    """What the two builds were linked with: the host's commit in each. An
+    emulator that is no libretro core links itself, with tools of its own."""
+    if after['host'] is None:
+        tools = {name for name in after['tools'] if after['tools'][name] != (before.get('tools') or {}).get(name)}
+        return 'it links itself, with %s' % ('the same tools' if not tools else 'OTHER TOOLS: %s' % ', '.join(sorted(tools)))
+    if before['host']['commit'] == after['host']['commit']:
+        return 'the host is the same'
+    return 'the host is newer in the tried one (%s against %s)' % (after['host']['commit'][:7], before['host']['commit'][:7])
 
 
 def main():
@@ -303,8 +329,7 @@ def main():
             + ['-' + name for name in before['imports'] if name not in after['imports']])),
         '- how it is compiled: %s' % ('; '.join(after['trial']['options_apart']) and 'NOT THE SAME: %s' % '; '.join(after['trial']['options_apart'])
                                       or 'the same options'),
-        '- the host is %s' % ('the same' if before['host']['commit'] == after['host']['commit'] else
-                              'newer in the tried one (%s against %s)' % (after['host']['commit'][:7], before['host']['commit'][:7])),
+        '- %s' % linked_with(before, after),
     ]
     text += ['- check %s: %s' % (check['name'], {True: 'passed', False: 'FAILED', None: 'not run'}[check['passed']]) for check in after['checks']]
     text += ['', '## With the games', '']

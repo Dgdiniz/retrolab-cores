@@ -87,6 +87,14 @@ The compile step runs the core's own makefile or CMake files and scripts: it
 is given no credential and nothing of this repository but the script that
 gathers the objects.
 
+An emulator that is no libretro core (build: kind: standalone; standalone.py)
+is built by the same steps with another end: its own CMake files link the
+module, which is not linked with the host. The manifest names the tools it is
+built with (tools:, installed by the first build, toolchain.py), the libraries
+its own script builds before it and the archives that script would download
+(libraries:), the files that are the build (files:), the functions the app
+calls (exports:), and the archive the app takes them in (package:).
+
 A project may read its own revision from git, which an archive does not hold.
 One that says how a packed source names it reads it from files at the root of
 the source: the manifest gives them (build: tree_files:, each a path in the
@@ -121,6 +129,11 @@ import tempfile
 import time
 
 import yaml
+
+import downloads
+import standalone
+import toolchain
+from downloads import sha256_of
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -158,14 +171,6 @@ def git_url_of(repository):
     if host == 'github.com':
         return 'https://github.com/%s.git' % name
     return HOSTS[host]['git'] % name
-
-
-def sha256_of(path):
-    digest = hashlib.sha256()
-    with open(path, 'rb') as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b''):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def run(command, **options):
@@ -445,6 +450,16 @@ class Lock:
         return True
 
 
+def ports_sources(ports, environment):
+    """The archives the compiler fetched its ports from, as its cache keeps them: a port whose code goes in the
+    module is part of what the module was built from."""
+    if not ports:
+        return []
+    folder = os.path.join(run(['em-config', 'CACHE'], env=environment).strip(), 'ports')
+    return [os.path.join(folder, name) for name in sorted(os.listdir(folder))
+            if name.endswith(('.zip', '.tar.gz', '.tar.xz', '.tar.bz2', '.tgz')) and re.split(r'[.\-]', name)[0] in ports]
+
+
 def imports_of(wasm):
     script = (
         "const fs=require('fs');const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));"
@@ -481,9 +496,20 @@ def main():
         origin, mirror = trial_sources(arguments.trial, arguments.original, origin, mirror)
     built_from = mirror or origin
     build = manifest['build']
+    alone = build.get('kind') == 'standalone'
     patches = manifest.get('patches') or []
     lock = Lock(os.path.join(REPO, 'cores', arguments.core, 'lock.json'), arguments.record, trial=bool(arguments.trial))
     started = time.time()
+
+    # ---- 0. the tools -------------------------------------------------------
+    terminal = dict(os.environ)
+    if build.get('tools'):
+        tools = os.path.join(arguments.work, 'tools')
+        for tool, archive_hash in toolchain.install(build['tools'], tools, os.path.join(arguments.work, 'dl', 'tools')).items():
+            lock.check('tool:%s' % tool, archive_hash, 'SHA-256 of the archive of %s' % tool)
+        terminal = toolchain.environment_of(build['tools'], tools, terminal)
+    compiler = run(['emcc', '--version'], env=terminal).splitlines()[0]
+    lock.check('toolchain', compiler, 'toolchain')
 
     # ---- 1. the source ------------------------------------------------------
     cache = os.path.join(arguments.work, 'dl')
@@ -505,6 +531,13 @@ def main():
                    'SHA-256 of the archive of %s' % submodule['path'])
         submodule_archives.append((submodule['path'], sub_archive))
         sources.append(sub_archive)
+    libraries = build.get('libraries')
+    library_archives = []
+    for address in libraries['archives'] if libraries else []:
+        library_archive = downloads.fetch_file(address, os.path.join(cache, 'libraries'))
+        lock.check('library:%s' % downloads.name_in(address), sha256_of(library_archive),
+                   'SHA-256 of %s' % downloads.name_in(address))
+        library_archives.append(library_archive)
 
     # ---- 2. the tree, with our patches --------------------------------------
     os.makedirs(os.path.join(arguments.work, 'build'), exist_ok=True)
@@ -531,7 +564,7 @@ def main():
     write_tree_files(tree_files, tree, named)
     named_archive = fetch_archive(origin['repository'], named, cache) if arguments.as_origin else archive
     source_time = commit_time_of(named_archive)
-    compile_environment = dict(os.environ, SOURCE_DATE_EPOCH=str(source_time))
+    compile_environment = dict(terminal, SOURCE_DATE_EPOCH=str(source_time))
     # Emscripten adds what EMCC_CFLAGS holds to every compile and link: one
     # left in the terminal would change a build in silence. The compiler
     # options a core needs beyond its makefile's (build: compile:) are given
@@ -553,8 +586,10 @@ def main():
     # manifest, and a fresh toolchain builds it first: otherwise the build
     # would work only where an earlier build had left the port in the cache.
     for port in build.get('ports') or []:
-        run(['embuilder', 'build', port])
+        run(['embuilder', 'build', port], env=terminal)
     compile_started = time.time()
+    if libraries:
+        standalone.build_libraries(libraries, library_archives, tree, compile_environment, run)
     if system == 'make':
         command = ['emmake', 'make']
         if build.get('makefile'):
@@ -573,17 +608,22 @@ def main():
         # Out of the source tree, so the project's files stay as unpacked.
         objects = os.path.join(tree, '_rl_build')
         run(['emcmake', 'cmake', '-S', directory, '-B', objects, '-DCMAKE_BUILD_TYPE=Release']
-            + list(build.get('arguments') or []), env=compile_environment)
-        run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)],
-            env=listing)
-        library = os.path.join(objects, build['library'])
+            + [argument.replace('{tree}', os.path.realpath(tree)) for argument in build.get('arguments') or []],
+            env=compile_environment)
+        said = run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)],
+                   env=listing)
+        library = None if alone else os.path.join(objects, build['library'])
     else:
         raise SystemExit('the manifest names a build system this script does not know: %s' % system)
     compile_seconds = time.time() - compile_started
-    if not os.path.exists(library):
+    if library and not os.path.exists(library):
         raise SystemExit('the build left no %s' % build['library'])
     compiles = compiles_of(lists, tree)
-    compiled = sorted(set().union(*(files or () for _, files in compiles)))
+    read = set().union(*(files or () for _, files in compiles))
+    if alone:
+        read |= standalone.inputs_of(objects, build['target'], tree, terminal, run)
+        read |= {entry['from'][len('{tree}/'):] for entry in build['files'] if entry['from'].startswith('{tree}/')}
+    compiled = sorted(read)
     silent = sum(1 for _, files in compiles if files is None)
     if not compiled:
         raise SystemExit('no compile said which files of the source it read')
@@ -593,13 +633,17 @@ def main():
     lock.check('compile_options', options, 'set of compiler options', apart=options_apart)
 
     # ---- 4. the module ------------------------------------------------------
-    toolchain = run(['emcc', '--version']).splitlines()[0]
-    lock.check('toolchain', toolchain, 'toolchain')
-    # The last commit that changed the host: a change elsewhere in that
-    # repository does not make another build.
-    host_commit = run(['git', 'log', '-1', '--format=%H', '--', 'host'], cwd=arguments.host).strip()
-    host_dirty = bool(run(['git', 'status', '--porcelain', 'host'], cwd=arguments.host).strip())
-    header_sha = sha256_of(os.path.join(arguments.host, 'host', 'include', 'libretro.h'))
+    if alone:
+        host, host_identity = None, []
+    else:
+        # The last commit that changed the host: a change elsewhere in that
+        # repository does not make another build.
+        host = {
+            'commit': run(['git', 'log', '-1', '--format=%H', '--', 'host'], cwd=arguments.host).strip(),
+            'uncommitted_changes': bool(run(['git', 'status', '--porcelain', 'host'], cwd=arguments.host).strip()),
+            'libretro_h_sha256': sha256_of(os.path.join(arguments.host, 'host', 'include', 'libretro.h')),
+        }
+        host_identity = [host['commit'], host['libretro_h_sha256']]
     # A manifest with a makefile keeps the identity it had before this script
     # knew another build system.
     built_with = [build.get('arguments'), build.get('link')]
@@ -618,21 +662,28 @@ def main():
         built_with += ['system_files', [[entry['from'], entry['to']] for entry in system_files]]
     if arguments.as_origin:
         built_with += ['named', named, source_time]
-    identity = hashlib.sha256(json.dumps([
-        commit, [entry['sha256'] for entry in applied], host_commit, header_sha, toolchain,
-    ] + built_with).encode()).hexdigest()[:10]
+    if alone:
+        built_with += ['standalone', build.get('tools'), libraries, build['files'], build['package']]
+    identity = hashlib.sha256(json.dumps(
+        [commit, [entry['sha256'] for entry in applied]] + host_identity + [compiler] + built_with
+    ).encode()).hexdigest()[:10]
     build_id = '%s-%s-%s' % (commit[:7], 'try' if arguments.trial else 'p%d' % len(applied), identity)
     out = os.path.join(arguments.work, 'out', arguments.core, build_id)
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(out)
-    module = os.path.join(out, '%s_rl.mjs' % arguments.core)
-    link_environment = dict(os.environ, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
-    link_environment.pop('EMCC_CFLAGS', None)
-    link_options = [option.replace('{tree}', os.path.realpath(tree)) for option in build.get('link') or []]
-    run([os.path.join(HERE, 'link_module.sh'), library, module] + (['--gpu'] if build.get('gpu') else [])
-        + link_options + system_file_arguments(system_files, tree), env=link_environment)
-    wasm = module[:-4] + '.wasm'
+    if alone:
+        # Its own CMake files linked it: the files that are the build are copied out.
+        names = standalone.copy_files(build['files'], tree, objects, out)
+        module, wasm = (os.path.join(out, next(name for name in names if name.endswith(ending))) for ending in ('.js', '.wasm'))
+    else:
+        module = os.path.join(out, '%s_rl.mjs' % arguments.core)
+        link_environment = dict(terminal, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
+        link_environment.pop('EMCC_CFLAGS', None)
+        link_options = [option.replace('{tree}', os.path.realpath(tree)) for option in build.get('link') or []]
+        run([os.path.join(HERE, 'link_module.sh'), library, module] + (['--gpu'] if build.get('gpu') else [])
+            + link_options + system_file_arguments(system_files, tree), env=link_environment)
+        wasm = module[:-4] + '.wasm'
 
     # ---- 5. what the module imports -----------------------------------------
     imports = imports_of(wasm)
@@ -669,12 +720,26 @@ def main():
             capture_output=True, text=True)
         lines = [line.strip() for line in determinism.stdout.splitlines() if line.strip().startswith(('ok', 'FAIL', 'costs', 'start', 'reset'))]
         checks.append({'name': 'determinism', 'passed': determinism.returncode == 0, 'lines': lines})
+    elif alone:
+        with open(module, encoding='utf-8') as handle:
+            missing = standalone.missing_exports(handle.read(), build['exports'])
+        checks.append({'name': 'exports', 'passed': not missing, 'lines': missing or ['%d functions, all there' % len(build['exports'])]})
+        traps = standalone.traps_of(said)
+        checks.append({'name': 'link', 'passed': not traps, 'lines': traps[:20] or ['no call turned into a trap']})
     else:
         checks.append({'name': 'none', 'passed': None, 'lines': ['the manifest names no game free to run: only the build was checked']})
 
     # ---- 7. the artifact ----------------------------------------------------
+    if alone:
+        package = os.path.join(out, build['package'])
+        packed = standalone.write_package(out, names, {
+            'core': arguments.core, 'build': build_id,
+            'source': 'https://github.com/%s' % built_from['repository'], 'commit': commit,
+            'original': 'https://github.com/%s' % origin['repository'], 'original_commit': origin['commit'],
+            'compiler': compiler, 'license': (manifest.get('license') or {}).get('spdx'),
+        }, build['package'], source_time, run)
     os.makedirs(os.path.join(out, 'source'))
-    for source in sources:
+    for source in sources + library_archives + ports_sources(build.get('ports') or [], terminal):
         shutil.copy2(source, os.path.join(out, 'source', os.path.basename(source)))
     for entry in applied:
         shutil.copy2(os.path.join(REPO, entry['file']), os.path.join(out, 'source', os.path.basename(entry['file'])))
@@ -691,8 +756,8 @@ def main():
                        **distance) if mirror else None,
         'lock': lock.found,
         'patches': applied,
-        'host': {'commit': host_commit, 'uncommitted_changes': host_dirty, 'libretro_h_sha256': header_sha},
-        'toolchain': toolchain,
+        'host': host,
+        'toolchain': compiler,
         'build_system': system,
         'named_commit': named,
         'source_date_epoch': source_time,
@@ -705,6 +770,8 @@ def main():
         'system_files': system_files,
         'module': {'file': os.path.basename(module), 'bytes': os.path.getsize(module), 'sha256': sha256_of(module)},
         'wasm': {'file': os.path.basename(wasm), 'bytes': os.path.getsize(wasm), 'sha256': sha256_of(wasm)},
+        **({'package': dict(file=build['package'], holds=packed, bytes=os.path.getsize(package), sha256=sha256_of(package)),
+            'tools': build['tools']} if alone else {}),
         'imports': imports,
         'license': manifest.get('license'),
         'files_compiled': len(compiled),

@@ -210,6 +210,39 @@ class Sources(unittest.TestCase):
             self.built_from()
 
 
+class Compared(unittest.TestCase):
+    GAME = {'game': '/g/x.iso', 'name': 'x', 'system': {'bios.bin': '/b.bin'}, 'states': ['/s/a.p2s'], 'opening': ['start', 'a'],
+            'frames': 900, 'seed': 3}
+
+    def command(self, **manifest):
+        arguments = mock.Mock(host='/host', browser='open it')
+        return try_update.comparison(dict(manifest, id='tiny'), '/used', '/tried', self.GAME, '/out', arguments, {'k': 'v'})
+
+    def test_a_core_is_played_on_both_builds_with_the_same_buttons(self):
+        tool, *rest = self.command()[1:]
+        self.assertEqual(tool, os.path.join(originals.HERE, 'compare_builds.mjs'))
+        self.assertEqual(rest, ['/used', '/tried', '/g/x.iso', '--out', '/out', '--host', '/host', '--opening', 'start,a', '--name', 'x',
+                                '--frames', '900', '--seed', '3', '--system', 'bios.bin=/b.bin', '--option', 'k=v', '--browser', 'open it'])
+
+    def test_an_emulator_that_is_no_libretro_core_brings_its_own_comparison(self):
+        tool, *rest = self.command(compare='compare.mjs')[1:]
+        self.assertEqual(tool, os.path.join(originals.REPO, 'cores', 'tiny', 'compare.mjs'))
+        self.assertEqual(rest, ['/used', '/tried', '/g/x.iso', '--out', '/out', '--frames', '900', '--state', '/s/a.p2s',
+                                '--system', 'bios.bin=/b.bin', '--option', 'k=v', '--browser', 'open it'])
+
+    def test_the_report_says_what_the_builds_were_linked_with(self):
+        def core(commit):
+            return {'host': {'commit': commit * 40}}
+
+        def alone(**tools):
+            return {'host': None, 'tools': tools}
+        said = try_update.linked_with
+        self.assertEqual(said(core('a'), core('a')), 'the host is the same')
+        self.assertEqual(said(core('a'), core('b')), 'the host is newer in the tried one (bbbbbbb against aaaaaaa)')
+        self.assertEqual(said(alone(cmake='4', ninja='1'), alone(cmake='4', ninja='1')), 'it links itself, with the same tools')
+        self.assertEqual(said(alone(cmake='4', ninja='1'), alone(cmake='5', ninja='1')), 'it links itself, with OTHER TOOLS: cmake')
+
+
 class Taken(unittest.TestCase):
     OLD, NEW, OURS, MOVED, PART, PART_NOW = ('%x' % n * 40 for n in range(1, 7))
 

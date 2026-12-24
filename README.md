@@ -10,6 +10,10 @@ checked, and written
 out with a report and the source it was built from. No RetroArch is linked
 in.
 
+One emulator here is no libretro core: PCSX2, for the PlayStation 2, which
+another project (TabStationToo) brought to the browser. Its own CMake files
+link it, with no host, and the app that runs it calls its functions.
+
 ## Layout
 
 - `cores/<id>/manifest.yaml` says what to build: the original repository and
@@ -25,21 +29,29 @@ in.
   then gives it OpenGL ES 3.0 by WebGL 2, on a canvas the page hands over),
   the files of its own source the core reads from its system folder
   and is free to ship with (`system_files`, put in the module there), the
-  licence, and a game free to run when there is one.
+  licence, and a game free to run when there is one. For an emulator that is
+  no libretro core (`kind: standalone`) it also names the tools it is built
+  with (`tools`, brought by the first build), the libraries its own script
+  builds and the archives that script would download (`libraries`), the files
+  that are the build (`files`), the functions the app calls (`exports`), and
+  the archive the app takes them in (`package`).
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
-  source archive, the toolchain, the options its files are compiled with,
-  and the list of what the module imports. A build that finds something else
-  stops.
+  source archive (and of each library's and tool's a manifest names), the
+  toolchain, the options its files are compiled with, and the list of what
+  the module imports. A build that finds something else stops.
 - `patches/<id>/`, when a core has one, holds a change that is not on a
   mirror yet, one file each, applied in order, opening with what it
   changes, why, and how that was measured. None does today: every change is
   a commit on a mirror.
-- `packages/` holds our changes to the two cores RetroLab serves as
-  packages built by hand, not by this factory: Flycast and PCSX2.
+- `packages/` holds our changes to two packages built by hand, Flycast's and
+  PCSX2's, which RetroLab's site serves until it takes this factory's builds
+  of both.
 - `tools/build/` builds: `build_core.py` is the one command;
   `gather_objects.sh` stands where a makefile would link; `files_read.py`
   runs each compile and asks, apart, which files it reads; `link_module.sh`
-  links a core with the host.
+  links a core with the host; `standalone.py` does what an emulator that is
+  no libretro core asks for beyond the rest, `toolchain.py` brings the tools
+  a manifest names, and `downloads.py` fetches what is not on a code host.
 - `tools/freeze/` records and copies the packages in use before this
   repository built any.
 - `tools/update/` keeps the cores current: once a week, on one computer,
@@ -62,8 +74,12 @@ beside this one:
 
     python3 tools/build/build_core.py fceumm
 
+A manifest that names its own tools (`cores/pcsx2`) is built with those, and
+packed with 7-Zip (`7z`), which has to be installed.
+
 The artifact goes to `~/cores/work/out/<id>/<build id>/` unless `--work`
-says otherwise: the module (`.mjs` and `.wasm`), `report.json`,
+says otherwise: the module (`.mjs` and `.wasm`, or the files the manifest
+names and the archive of them), `report.json`,
 `compiled.json` (the source's files the compiler read), and
 `source/` with the source archives and the patches applied. The build id is
 the commit, the number of patches, and a summary of everything that went

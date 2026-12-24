@@ -30,6 +30,19 @@ LISTING = ('-M', '-MM', '-MD', '-MMD', '-MP', '-MG', '-MV')
 LISTING_WITH_A_WORD = ('-MF', '-MT', '-MQ', '-MJ')
 
 
+# What has the compiler write a precompiled header, past its driver: in the
+# second run it would write that header again, over the one the compile left,
+# and with the list in its place.
+WRITES_A_HEADER = ('-Xclang', '-emit-pch')
+
+
+def names_the_output(word):
+    """Whether a word is where the compile writes, joined to its option: emcc
+    says it so for a precompiled header. -objc... and -object... are options
+    of their own."""
+    return word.startswith('-o') and word != '-o' and not word.startswith('-obj')
+
+
 def question(command):
     """The command that lists what a compile reads, on its standard output;
     None when the command compiles nothing to a file."""
@@ -38,9 +51,12 @@ def question(command):
     asked = [command[0]]
     words = iter(command[1:])
     for word in words:
-        if word == '-o' or word in LISTING_WITH_A_WORD:
+        if word == WRITES_A_HEADER[1] and asked[-1] == WRITES_A_HEADER[0]:
+            asked.pop()
+        elif word == '-o' or word in LISTING_WITH_A_WORD:
             next(words, None)
-        elif word not in ('-c', '-S') and word not in LISTING and not word.startswith(LISTING_WITH_A_WORD):
+        elif (word not in ('-c', '-S') and word not in LISTING and not word.startswith(LISTING_WITH_A_WORD)
+              and not names_the_output(word)):
             asked.append(word)
     return asked + ['-M']
 
