@@ -1,14 +1,20 @@
 # Sega Dreamcast (Flycast). Built from our mirror of the original project: the
-# original's commit of 22 Dec 2026 with three changes on top, on the mirror's
+# original's commit of 22 Dec 2026 with seven changes on top, on the mirror's
 # retrolab branch. The first lets it run in a browser: it compiles with
 # Emscripten as one archive, draws with OpenGL ES 3.0, which is what WebGL 2
 # takes, does without threads and sockets, and protects the console's memory
-# by hand, since a page's cannot be. The other two are recompilers: one turns
-# the console's code into WebAssembly as a game runs, and one does the same
-# with the program of its sound chip's DSP. The first of them holds code from
-# Nick Somers's port of Flycast to the browser
-# (https://github.com/nasomers/flycast-wasm, GPL-2.0), and says so.
-# The package this build takes the place of was made from that port.
+# by hand, since a page's cannot be. Two are recompilers: one turns the
+# console's code into WebAssembly as a game runs, and one does the same with
+# the program of its sound chip's DSP. The first of them holds code from Nick
+# Somers's port of Flycast to the browser
+# (https://github.com/nasomers/flycast-wasm, GPL-2.0), and says so. The last
+# four are small: the memory card's file is whole after each write of the
+# game, so a page that keeps it may read it as the game runs; the console has
+# a controller in each of its four ports, as libretro has it until a frontend
+# says otherwise, and the memory cards in them from the first frame; and a
+# disc's directory is read without a header that came under version 3 of the
+# GPL, which Nick Somers's part, under version 2, could not be built with.
+# The package this build takes the place of was made from Nick Somers's port.
 #
 # It draws with the graphics card, by the project's OpenGL renderer: the
 # picture is the console's 640x480, or larger when the option asks. The module
@@ -20,9 +26,12 @@
 # the system folder) are the player's. With none, the core stands in for them
 # (Reios), and some games do not start.
 #
-# What a game saves goes on a memory card. With reicast_per_content_vmus set
-# to "VMU A1" the first card is the game's own, <game>.A1.bin in the save
-# folder, 128 KB as on the console. A state takes 36 MB and holds the card.
+# What a game saves goes on a memory card, 128 KB as on the console: the first
+# controller's is dc/vmu_save_A1.bin in the system folder, and the others'
+# beside it, named by their port. With reicast_per_content_vmus set to "VMU
+# A1" the first is in the save folder, named by the disc's product number,
+# which the disc alone tells. The core opens it as the game's first frame
+# runs, not as the game loads. A state takes 36 MB and holds the cards.
 id: flycast
 systems: [dreamcast]
 
@@ -39,8 +48,8 @@ origin:
 mirror:
   repository: Dgdiniz/flycast
   branch: retrolab
-  commit: 1ad140ca05e0cdd81029bbb48faec2a783a40673
-  changes: 3                    # our commits on top of the original's
+  commit: add2023ccdcd8625552698a7122ef643c3baf1e9
+  changes: 7                    # our commits on top of the original's
 
 build:
   kind: hosted
