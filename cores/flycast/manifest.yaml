@@ -1,5 +1,5 @@
 # Sega Dreamcast (Flycast). Built from our mirror of the original project: the
-# original's commit of 22 Dec 2026 with seven changes on top, on the mirror's
+# original's commit of 22 Dec 2026 with nine changes on top, on the mirror's
 # retrolab branch. The first lets it run in a browser: it compiles with
 # Emscripten as one archive, draws with OpenGL ES 3.0, which is what WebGL 2
 # takes, does without threads and sockets, and protects the console's memory
@@ -8,13 +8,17 @@
 # the program of its sound chip's DSP. The first of them holds code from Nick
 # Somers's port of Flycast to the browser
 # (https://github.com/nasomers/flycast-wasm, GPL-2.0), and says so. The last
-# four are small: the memory card's file is whole after each write of the
-# game, so a page that keeps it may read it as the game runs; the console has
-# a controller in each of its four ports, as libretro has it until a frontend
-# says otherwise, and the memory cards in them from the first frame; and a
-# disc's directory is read without a header that came under version 3 of the
-# GPL, which Nick Somers's part, under version 2, could not be built with.
-# The package this build takes the place of was made from Nick Somers's port.
+# one makes its results what the console's processor is set to give: the
+# browser always rounds to the nearest value, and the console starts out
+# rounding toward zero, as Soulcalibur does all along. The other five are
+# small: the memory card's file is whole after each write of the game, so a
+# page that keeps it may read it as the game runs; the console has a
+# controller in each of its four ports, as libretro has it until a frontend
+# says otherwise, and the memory cards in them from the first frame; a reset
+# starts the disc that is in the drive; and a disc's directory is read without
+# a header that came under version 3 of the GPL, which Nick Somers's part,
+# under version 2, could not be built with. The package this build takes the
+# place of was made from Nick Somers's port.
 #
 # It draws with the graphics card, by the project's OpenGL renderer: the
 # picture is the console's 640x480, or larger when the option asks. The module
@@ -24,7 +28,7 @@
 #
 # The console's boot ROM and flash memory (dc/dc_boot.bin, dc/dc_flash.bin in
 # the system folder) are the player's. With none, the core stands in for them
-# (Reios), and some games do not start.
+# (Reios), and says so when a game is known to need the real one.
 #
 # What a game saves goes on a memory card, 128 KB as on the console: the first
 # controller's is dc/vmu_save_A1.bin in the system folder, and the others'
@@ -48,8 +52,8 @@ origin:
 mirror:
   repository: Dgdiniz/flycast
   branch: retrolab
-  commit: add2023ccdcd8625552698a7122ef643c3baf1e9
-  changes: 7                    # our commits on top of the original's
+  commit: 4115801be7434624938c11f9a0fbe3994fdd10fb
+  changes: 9                    # our commits on top of the original's
 
 build:
   kind: hosted
@@ -93,6 +97,8 @@ build:
 license:
   spdx: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSL-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND Zlib
 
-# No game free to run is at hand, and Node has no graphics card: the build is
-# checked, and the core is tested by hand with local games in a browser.
+# Node has no graphics card, so the build alone is checked here. The core is
+# tested by hand in a browser: with local games, and with the free programs of
+# https://github.com/richstokes/dreamcast-homebrew, whose KOS_Test tries the
+# console's processor, memory, graphics, sound and memory cards.
 test: {}
