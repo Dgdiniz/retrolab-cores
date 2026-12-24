@@ -28,10 +28,16 @@ host="${RL_HOST_DIR:-$here/../../../libretrolab/host}"
 
 # A module built with threads also exports its pool of workers, so the page
 # can end them when the game closes: each game gets a module of its own, and
-# a worker left running keeps that module's memory alive.
+# a worker left running keeps that module's memory alive. So would the wait
+# the page makes for its threads' messages, which the host's rl_threads.js
+# does without.
 runtime_methods=HEAPU8,HEAP16,UTF8ToString,stringToNewUTF8,FS
+thread_arguments=()
 for argument in "$@"; do
-  if [ "$argument" = "-pthread" ]; then runtime_methods="$runtime_methods,PThread"; fi
+  if [ "$argument" = "-pthread" ]; then
+    runtime_methods="$runtime_methods,PThread"
+    thread_arguments=(--js-library "$host/src/rl_threads.js")
+  fi
 done
 
 gpu_arguments=()
@@ -53,5 +59,6 @@ emcc -O3 \
   -sEXPORTED_FUNCTIONS=_malloc,_free \
   -sFILESYSTEM=1 \
   ${gpu_arguments[@]+"${gpu_arguments[@]}"} \
+  ${thread_arguments[@]+"${thread_arguments[@]}"} \
   "$@" \
   -o "$output"
