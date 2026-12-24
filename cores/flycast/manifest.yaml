@@ -1,0 +1,89 @@
+# Sega Dreamcast (Flycast). Built from our mirror of the original project: the
+# original's commit of 22 Dec 2026 with three changes on top, on the mirror's
+# retrolab branch. The first lets it run in a browser: it compiles with
+# Emscripten as one archive, draws with OpenGL ES 3.0, which is what WebGL 2
+# takes, does without threads and sockets, and protects the console's memory
+# by hand, since a page's cannot be. The other two are recompilers: one turns
+# the console's code into WebAssembly as a game runs, and one does the same
+# with the program of its sound chip's DSP. The first of them holds code from
+# Nick Somers's port of Flycast to the browser
+# (https://github.com/nasomers/flycast-wasm, GPL-2.0), and says so.
+# The package this build takes the place of was made from that port.
+#
+# It draws with the graphics card, by the project's OpenGL renderer: the
+# picture is the console's 640x480, or larger when the option asks. The module
+# has one thread, so its page need not be isolated from other sites. The
+# recompilers write modules with vector instructions, so the browser has to
+# have them.
+#
+# The console's boot ROM and flash memory (dc/dc_boot.bin, dc/dc_flash.bin in
+# the system folder) are the player's. With none, the core stands in for them
+# (Reios), and some games do not start.
+#
+# What a game saves goes on a memory card. With reicast_per_content_vmus set
+# to "VMU A1" the first card is the game's own, <game>.A1.bin in the save
+# folder, 128 KB as on the console. A state takes 36 MB and holds the card.
+id: flycast
+systems: [dreamcast]
+
+origin:
+  repository: flyinghead/flycast
+  commit: 6c97987589022eb883dcdc02c02ed69f1c44d247
+  submodules:
+    - {path: core/deps/asio, repository: flyinghead/asio, commit: d3402006e84efb6114ff93e4f2b8508412ed80d5}
+    - {path: core/deps/libchdr, repository: flyinghead/libchdr, commit: 5f82799f2c8cad1e9cd26d39a0f8d36369a5534b}
+    - {path: core/deps/tinygettext, repository: flyinghead/tinygettext, commit: 41572a67f96013691685a38f0032f3c97aa34f79}
+    # A submodule of tinygettext's own: what its CMake files are written with.
+    - {path: core/deps/tinygettext/external/tinycmmc, repository: Grumbel/tinycmmc, commit: 9a51e13802d930feb7261ba8876940659b258cb7, kept: true}
+
+mirror:
+  repository: Dgdiniz/flycast
+  branch: retrolab
+  commit: 1ad140ca05e0cdd81029bbb48faec2a783a40673
+  changes: 3                    # our commits on top of the original's
+
+build:
+  kind: hosted
+  system: cmake
+  arguments:
+    - '-DCMAKE_C_FLAGS=-fwasm-exceptions -sSUPPORT_LONGJMP=wasm'
+    - '-DCMAKE_CXX_FLAGS=-fwasm-exceptions -sSUPPORT_LONGJMP=wasm'
+    - -DLIBRETRO=ON
+    - -DUSE_GLES=ON
+    - -DUSE_VULKAN=OFF
+    - -DUSE_OPENMP=OFF
+    - -DUSE_LUA=OFF
+    - -DUSE_BREAKPAD=OFF
+    - -DUSE_HOST_LIBZIP=OFF
+  target: flycast_libretro_web
+  library: libflycast_libretro_web.a
+  # The core writes the names of its source files in what it logs.
+  compile: ['-ffile-prefix-map={tree}=flycast']
+  # The commit the core says it is of.
+  tree_files:
+    GIT-COMMIT: '{commit}'
+  gpu: true
+  link:
+    - -fwasm-exceptions
+    - -sSUPPORT_LONGJMP=wasm
+    # The recompilers make modules whose functions go in this module's table.
+    - -sALLOW_TABLE_GROWTH=1
+    - -sSTACK_SIZE=4194304
+    - -sINITIAL_MEMORY=268435456
+    - -sMAXIMUM_MEMORY=4294967296
+
+# Flycast's files are under the GNU GPL version 2 or later, and Nick Somers's
+# port under version 2, so the build is distributed under version 2. picoTCP
+# is under version 2 or 3. The list of arcade games, from MAME, is under the
+# GNU LGPL version 2.1 or later, and what else came from there under the
+# three-clause BSD licence, as are libchdr, libzip and zstd; libelf and xxHash
+# are under the two-clause one; nowide and asio under the Boost licence; zlib
+# and tinygettext under the zlib one; libretro-common, GLM, JSON for Modern
+# C++ and stb under MIT. The LZMA SDK is in the public domain. xBRZ, the
+# texture upscaler, is under version 3 of the GPL, and is left out.
+license:
+  spdx: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSL-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND Zlib
+
+# No game free to run is at hand, and Node has no graphics card: the build is
+# checked, and the core is tested by hand with local games in a browser.
+test: {}

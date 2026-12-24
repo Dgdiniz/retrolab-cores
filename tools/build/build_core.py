@@ -63,9 +63,11 @@ commit it was built from.
 working tree, which carries our changes on top of --original, a commit of
 the original project (tools/update/try_update.py makes it, from the newest
 one). The rest of the recipe is the manifest's. The submodules are the ones
-that commit names. The lock is not written and stops nothing: what the trial
-finds otherwise goes to its report. Its build id says -try-, so that it is
-never taken for a build the factory publishes.
+that commit names; one the manifest marks kept: true is no submodule of the
+project itself (a library it finds elsewhere, or a submodule's own), so its
+commit stays the manifest's. The lock is not written and stops nothing: what
+the trial finds otherwise goes to its report. Its build id says -try-, so
+that it is never taken for a build the factory publishes.
 
 Beside each compile the compiler is asked, apart, which files it reads
 (files_read.py): the compile itself is run as the core's own makefile asks
@@ -383,6 +385,9 @@ def trial_sources(folder, original, origin, mirror):
         raise SystemExit('the commit %s is not on top of %s' % (commit[:7], base[:7]))
     submodules = []
     for submodule in origin.get('submodules') or []:
+        if submodule.get('kept'):
+            submodules.append(submodule)
+            continue
         entry = git('ls-tree', commit, submodule['path']).split()
         if len(entry) < 3 or entry[1] != 'commit':
             raise SystemExit('the new source has no submodule at %s: the manifest has to change' % submodule['path'])

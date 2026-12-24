@@ -58,7 +58,7 @@ origin:
     - {path: externals/nihstro, repository: neobrain/nihstro, commit: f4d8659decbfe5d234f04134b5002b82dc515a44}
     # Not a submodule of the project's: elsewhere it comes with dynarmic, the
     # recompiler, which writes no code for WebAssembly. This is its v1.4.1.
-    - {path: externals/robin-map, repository: Tessil/robin-map, commit: bd14e6830a1474fed9d2d03f5c3b0683d818d540}
+    - {path: externals/robin-map, repository: Tessil/robin-map, commit: bd14e6830a1474fed9d2d03f5c3b0683d818d540, kept: true}
     - {path: externals/soundtouch, repository: azahar-emu/soundtouch, commit: 9ef8458d8561d9471dd20e9619e3be4cfe564796}
     - {path: externals/teakra, repository: azahar-emu/teakra, commit: 91e69b880fd7e02892bae9bb06dd5d9a203d017a}
     - {path: externals/xxHash, repository: Cyan4973/xxHash, commit: e626a72bc2321cd320e953a0ccf1584cad60f363}

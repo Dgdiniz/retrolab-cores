@@ -86,9 +86,7 @@ def main():
     trial = max((os.path.join(arguments.work, 'out', arguments.core, name) for name in trials), key=os.path.getmtime)
     with open(os.path.join(trial, 'report.json'), encoding='utf-8') as handle:
         tried = json.load(handle)
-    submodules = {}
-    for submodule in manifest['origin'].get('submodules') or []:
-        submodules[submodule['path']] = originals.git(tree, 'ls-tree', commit, submodule['path']).split()[2]
+    submodules = {submodule['path']: submodule['commit'] for submodule in tried['origin']['submodules']}
 
     manifest_path = os.path.join(originals.REPO, 'cores', arguments.core, 'manifest.yaml')
     with open(manifest_path, encoding='utf-8') as handle:

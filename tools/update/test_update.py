@@ -15,7 +15,9 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build'))
 import accept_update  # noqa: E402
+import build_core  # noqa: E402
 import originals  # noqa: E402
 import try_update  # noqa: E402
 import upstream_report  # noqa: E402
@@ -178,6 +180,34 @@ class OnRepositories(unittest.TestCase):
         del self.manifest['mirror']
         _, tree = self.move(newest)
         self.assertEqual(git(tree, 'rev-parse', 'HEAD'), newest)
+
+
+class Sources(unittest.TestCase):
+    """The other projects' sources a trial is built from."""
+    THEN, NOW, APART = ('%x' % n * 40 for n in range(7, 10))
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tree = folder.name
+        git(self.tree, 'init', '-q')
+        self.base = commit(self.tree, 'theirs', src__cpu_c='x\n')
+        git(self.tree, 'update-index', '--add', '--cacheinfo', '160000,%s,third/text' % self.NOW)
+        git(self.tree, 'commit', '-q', '-m', 'ours')
+        os.makedirs(os.path.join(self.tree, 'third', 'text'))
+
+    def built_from(self, **entry):
+        listed = [{'path': 'third/text', 'repository': 'a/text', 'commit': self.THEN},
+                  dict(path='third/text/inside', repository='a/inside', commit=self.APART, **entry)]
+        origin, _ = build_core.trial_sources(self.tree, self.base, {'repository': 'them/tiny', 'submodules': listed}, None)
+        return {submodule['path']: submodule['commit'] for submodule in origin['submodules']}
+
+    def test_the_tree_says_the_commit_of_its_submodules_and_a_kept_one_stays(self):
+        self.assertEqual(self.built_from(kept=True), {'third/text': self.NOW, 'third/text/inside': self.APART})
+
+    def test_one_the_tree_does_not_know_stops_the_trial(self):
+        with self.assertRaises(SystemExit):
+            self.built_from()
 
 
 class Taken(unittest.TestCase):
