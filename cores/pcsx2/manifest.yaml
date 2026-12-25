@@ -11,13 +11,14 @@
 # commit it is. For the games, six corrections come from PlayAgain, another
 # project on the same emulator: to textures whose palette stays on the card,
 # to clip targets and blending, and to the code written for the second vector
-# unit. The other five are ours: the first vector unit cuts its results, as
+# unit. The other six are ours: the first vector unit cuts its results, as
 # the console's does, in the games that check them bit by bit; the card gets
 # its work in small parts from a game that reads its picture back in every
 # frame; in a game the list names for it (Valkyrie Profile 2) such a read
 # gives what one a few frames before it found, so nothing waits for the card
-# (two of the five); and a game goes on whole after the browser loses the
-# card for a moment.
+# (two of the six); a game goes on whole after the browser loses the card for
+# a moment; and a fade is drawn with one of the programs the browser compiles
+# for the card, where each of its steps asked for one of its own.
 #
 # The console's BIOS is the player's, and nothing starts without it. A game is
 # read from its file in pieces, by a worker (disc-worker.js) the page starts.
@@ -33,8 +34,8 @@ origin:
 mirror:
   repository: Dgdiniz/TabStationToo
   branch: retrolab
-  commit: 5a3052acc9744135edbe0182325ce8ff529c369e
-  changes: 14                   # our commits on top of the original's
+  commit: 07b943f11cfab6cd7f1f9071cd185a1211ca8c38
+  changes: 15                   # our commits on top of the original's
 
 build:
   kind: standalone
