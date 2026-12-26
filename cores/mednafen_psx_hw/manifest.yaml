@@ -1,12 +1,15 @@
 # PlayStation (Beetle PSX). Built from our mirror of the original project:
-# the original's commit of 22 Dec 2026 with four changes on top, on the
+# the original's commit of 22 Dec 2026 with six changes on top, on the
 # mirror's retrolab branch. Four files of libretro-common, its threads and
 # queues, are built on every platform: the core calls them on every platform,
 # and built them only where it runs a thread, so no module could be linked for
 # the browser. Two calls of its OpenGL renderer that WebGL refuses ask for the
 # same picture another way. And a disc is read from its file as the game asks
 # for it, where the browser's build copied it whole into the core's memory
-# (565 MB of it for Crash Bandicoot, and 55 now). The package this build takes
+# (565 MB of it for Crash Bandicoot, and 55 now). Two are the DualShock's: its
+# left stick presses the D-pad while its sticks are off, as they are when the
+# console starts, and a game is not told of the buttons that stand for the
+# pad's ANALOG, which the console never hears of. The package this build takes
 # the place of was built from the EmulatorJS fork at 7db02fe, on the original's
 # commit of 18 Apr 2025 (4e0cb4d), 1,730 commits earlier; the core has been
 # turned from C++ to C since.
@@ -42,8 +45,8 @@ origin:
 mirror:
   repository: Dgdiniz/beetle-psx-libretro
   branch: retrolab
-  commit: c749546dde52526f3978baff966d998757819540
-  changes: 4                    # our commits on top of the original's
+  commit: dfefebe01be66e0fe220252351fb73fb12d67c12
+  changes: 6                    # our commits on top of the original's
 
 build:
   kind: hosted
