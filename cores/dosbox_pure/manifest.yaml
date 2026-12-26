@@ -1,18 +1,19 @@
 # DOS (DOSBox Pure), a libretro core from the start. Built from the author's
 # own repository, on Codeberg, where he moved it from GitHub: our mirror holds
-# its history with one commit of ours on top, the change that gives the
-# makefile its WebAssembly build.
+# its history with four commits of ours on top. They give the makefile its
+# WebAssembly build, and that build the generic layout for a gamepad the
+# others have; keep the 3dfx card on one thread when the processor draws it;
+# and ask a browser for its graphics card only for a game that has a version
+# for the 3dfx card, which the names of the files in its zip tell.
 #
 # The core runs DOS in a thread of its own and has no mode without one, so
 # the module is built with threads: the host is compiled and linked with
 # -pthread, and the module keeps workers ready for the DOS thread before the
 # game loads, since a thread the page has to start while the core waits for
-# it would never start. The 3Dfx card's threads, which start when a game asks
-# for the card, are kept off by the hosted core's options. Its workers load
-# the script from the address the page gives it (mainScriptUrlOrBlob): the
-# app imports a hosted script from an address made of its checked bytes,
-# which cannot be the base of the relative address the default would build
-# from import.meta.url.
+# it would never start. Its workers load the script from the address the page
+# gives it (mainScriptUrlOrBlob): the app imports a hosted script from an
+# address made of its checked bytes, which cannot be the base of the relative
+# address the default would build from import.meta.url.
 id: dosbox_pure
 systems: [dos]
 
@@ -23,8 +24,8 @@ origin:
 mirror:
   repository: Dgdiniz/dosbox-pure
   branch: retrolab
-  commit: 9de3283cadd06a38c74db122869c037853d27a91
-  changes: 1                    # our commits on top of the original's
+  commit: 667838740f33743a51c7831f0627d4f9af7fae5a
+  changes: 4                    # our commits on top of the original's
 
 build:
   kind: hosted
@@ -32,6 +33,8 @@ build:
   # archive all the same, named here as one.
   arguments: [platform=emscripten, OUTNAME=dosbox_pure_libretro_emscripten.a]
   library: dosbox_pure_libretro_emscripten.a
+  # The 3dfx card, drawn with WebGL 2 by the shaders the core has for it.
+  gpu: true
   # Emscripten builds that address only for a browser: the module does not
   # run under Node, where no test of this core runs.
   link: [-pthread, -sPTHREAD_POOL_SIZE=2, -sUSE_ES6_IMPORT_META=0, '-sENVIRONMENT=web,worker']
