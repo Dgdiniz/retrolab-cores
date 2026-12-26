@@ -1,8 +1,10 @@
-# Nintendo DS (DeSmuME). Built from the newest commit of libretro's core,
-# with none of our changes. Today's package was built from the EmulatorJS
-# fork at c6317a4, on the original's commit of 21 Oct 2024 (7f05a8d); since
-# then the original has changed how it is built, how it opens the game, and
-# left out the parts only its own applications used, not how it emulates.
+# Nintendo DS (DeSmuME). Built from our mirror of libretro's core, at the
+# original's own commit: the mirror carries no change of ours, and keeps the
+# source within reach of a build if the original goes. The package this build
+# replaced came from the EmulatorJS fork at c6317a4, on the original's commit
+# of 21 Oct 2024 (7f05a8d); since then the original has changed how it is
+# built, how it opens the game, and left out the parts only its own
+# applications used, not how it emulates.
 #
 # It draws by the processor here, and takes the lower screen's touch from the
 # pointer (desmume_pointer_type set to touch). It needs no file from the
@@ -18,6 +20,12 @@ systems: [nds]
 origin:
   repository: libretro/desmume
   commit: 95b4d798731caa809125b6c3c11d17cc332ff6ef
+
+mirror:
+  repository: Dgdiniz/desmume
+  branch: retrolab
+  commit: 95b4d798731caa809125b6c3c11d17cc332ff6ef
+  changes: 0                    # our commits on top of the original's
 
 build:
   kind: hosted

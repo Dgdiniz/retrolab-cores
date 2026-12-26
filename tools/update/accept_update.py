@@ -38,18 +38,26 @@ def push_address(mirror):
 
 def new_manifest(text, manifest, onto, commit, changes, submodules):
     """The manifest's text with the new commits. Only the hashes and the
-    count change: the words around them are for a person to go over."""
+    count change: the words around them are for a person to go over. A mirror
+    with no commit of ours names the original's own commit, so the words that
+    name the original and the ones that name the mirror are changed apart."""
     origin, mirror = manifest['origin'], manifest.get('mirror')
-    pairs = [(origin['commit'], onto)]
+    parts = list(text.partition('\nmirror:\n')) if mirror else [text]
+    pairs = [(0, origin['commit'], onto)]
     if mirror:
-        pairs.append((mirror['commit'], commit))
+        pairs.append((2, mirror['commit'], commit))
     for submodule in origin.get('submodules') or []:
         if submodules[submodule['path']] != submodule['commit']:
-            pairs.append((submodule['commit'], submodules[submodule['path']]))
-    for old, new in pairs:
-        if text.count('commit: ' + old) != 1:
-            raise SystemExit('the manifest names the commit %s %d times: change it by hand' % (old[:7], text.count('commit: ' + old)))
-        text = text.replace('commit: ' + old, 'commit: ' + new)
+            pairs.append((0, submodule['commit'], submodules[submodule['path']]))
+    for _, old, _ in pairs:
+        named, known = text.count('commit: ' + old), sum(1 for pair in pairs if pair[1] == old)
+        if named != known:
+            raise SystemExit('the manifest names the commit %s %d times: change it by hand' % (old[:7], named))
+    for part, old, new in pairs:
+        if parts[part].count('commit: ' + old) != 1:
+            raise SystemExit('the manifest does not name the commit %s where it is expected: change it by hand' % old[:7])
+        parts[part] = parts[part].replace('commit: ' + old, 'commit: ' + new)
+    text = ''.join(parts)
     if mirror and changes != mirror['changes']:
         line = 'changes: %d' % mirror['changes']
         if text.count(line) != 1:

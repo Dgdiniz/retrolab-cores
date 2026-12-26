@@ -1,12 +1,19 @@
-# Odyssey 2, Videopac. Built from the original project's newest commit; the
-# RetroLab package in use was built from 679d6fe. A mirror comes when there
-# is a change of ours.
+# Odyssey 2, Videopac. Built from our mirror of the original project, at the
+# original's own commit: the mirror carries no change of ours, and keeps the
+# source within reach of a build if the original goes. The package this build
+# replaced came from 679d6fe.
 id: o2em
 systems: [odyssey2]
 
 origin:
   repository: libretro/libretro-o2em
   commit: 14629e951febf3ff15d3ecb47cc8b4d010e8f535
+
+mirror:
+  repository: Dgdiniz/libretro-o2em
+  branch: retrolab
+  commit: 14629e951febf3ff15d3ecb47cc8b4d010e8f535
+  changes: 0                    # our commits on top of the original's
 
 build:
   kind: hosted

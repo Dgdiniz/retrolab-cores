@@ -1,14 +1,22 @@
-# NES. Built from the original project; a mirror comes when there is a
-# change of ours. Not the commit today's package was built from (April
-# 2025): the original has since fixed what a state left out (the turbo
-# counter's restore was inverted, and the sound and input of a frame
-# depended on more than the state), so a loaded state is the machine again.
+# NES. Built from our mirror of the original project, at the original's own
+# commit: the mirror carries no change of ours, and keeps the source within
+# reach of a build if the original goes. The package this build replaced came
+# from a commit of April 2025: the original has since fixed what a state left
+# out (the turbo counter's restore was inverted, and the sound and input of a
+# frame depended on more than the state), so a loaded state is the machine
+# again.
 id: nestopia
 systems: [nes]
 
 origin:
   repository: libretro/nestopia
   commit: d071ee07c39b5501bb7de5122beae05e11649fc6
+
+mirror:
+  repository: Dgdiniz/nestopia
+  branch: retrolab
+  commit: d071ee07c39b5501bb7de5122beae05e11649fc6
+  changes: 0                    # our commits on top of the original's
 
 build:
   kind: hosted

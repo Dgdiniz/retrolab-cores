@@ -260,6 +260,17 @@ class Taken(unittest.TestCase):
         self.assertEqual(text, '# words\norigin:\n  commit: %s\n  submodules:\n    - path: z\n      commit: %s\nmirror:\n  commit: %s\n  changes: 1   # ours\n' % (
             self.NEW, self.PART_NOW, self.MOVED))
 
+    def test_a_mirror_with_no_commit_of_ours_moves_with_the_original(self):
+        manifest = dict(self.manifest, origin=dict(self.manifest['origin'], submodules=[]),
+                        mirror=dict(self.manifest['mirror'], commit=self.OLD, changes=0))
+        words = 'origin:\n  commit: %s\n\nmirror:\n  commit: %s\n  changes: %d\n'
+        text = accept_update.new_manifest(words % (self.OLD, self.OLD, 0), manifest, self.NEW, self.NEW, 0, {})
+        self.assertEqual(text, words % (self.NEW, self.NEW, 0))
+        text = accept_update.new_manifest(words % (self.OLD, self.OLD, 0), manifest, self.NEW, self.MOVED, 1, {})
+        self.assertEqual(text, words % (self.NEW, self.MOVED, 1))
+        with self.assertRaises(SystemExit):
+            accept_update.new_manifest((words % (self.OLD, self.OLD, 0)) + '  commit: %s\n' % self.OLD, manifest, self.NEW, self.NEW, 0, {})
+
     def test_a_commit_named_twice_is_left_to_a_person(self):
         with self.assertRaises(SystemExit):
             accept_update.new_manifest(self.text + '  commit: %s\n' % self.OLD, self.manifest, self.NEW, self.MOVED, 2, {'z': self.PART})
