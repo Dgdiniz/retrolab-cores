@@ -236,9 +236,12 @@ export async function sideBySide({ HostedCore, older, newer, contentOf, options 
 
   // ---- the same buttons ---------------------------------------------------
   const presses = buttonsFor(seed, frames + TURNS * TURN + 30 + after, opening)
+  // Nor has a build linked before the host took sticks a way to be given one,
+  // and then neither of the two is: they are compared on the same input.
+  const takeSticks = both.every((core) => core.module._rl_set_analog)
   const step = (core, frame) => {
     core.setInput(0, presses[frame].buttons)
-    core.setAnalog(0, 0, ...presses[frame].stick)
+    if (takeSticks) core.setAnalog(0, 0, ...presses[frame].stick)
     core.runFrame()
     return core.takeAudio(1 << 20)
   }
