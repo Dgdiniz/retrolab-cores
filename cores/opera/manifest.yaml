@@ -1,13 +1,14 @@
-# 3DO (Opera). Built from our mirror of the original project: its newest
-# commit with our change on top, on the mirror's retrolab branch: the NVRAM,
-# which the core kept only in a file of its own, is handed to the frontend as
-# the save memory. Today's package was built from the EmulatorJS fork at
-# e96e629, on the original's commit of 26 Dec 2025 (345f12b); the original
-# has since rewritten its states (format v4, which still reads the earlier
-# three), read CHD images itself, with their FLAC audio, and gained a seed
-# option for its random number generators, which a frontend sets before the
-# core starts. It boots with an open boot ROM of its own when no BIOS is
-# chosen.
+# 3DO (Opera). Built from our mirror of the original project: its newest commit
+# with two changes on top, on the mirror's retrolab branch: the NVRAM, which
+# the core kept only in a file of its own, is handed to the frontend as the
+# save memory; and a game of several discs can change its disc, which restarts
+# the console as on the real one. The package this build takes the place of was
+# built from the EmulatorJS fork at e96e629, on the original's commit of 26 Dec
+# 2025 (345f12b); the original has since rewritten its states (format v4, which
+# still reads the earlier three), read CHD images itself, with their FLAC
+# audio, and gained a seed option for its random number generators, which a
+# frontend sets before the core starts. It boots with an open boot ROM of its
+# own when no BIOS is chosen.
 id: opera
 systems: [3do]
 
@@ -18,8 +19,8 @@ origin:
 mirror:
   repository: Dgdiniz/opera-libretro
   branch: retrolab
-  commit: 9bf1616b0bb5972008d13fd9749a25c99776c5e0
-  changes: 1                    # our commits on top of the original's
+  commit: c60bd1ec310e5ffbb7ff23e129e6cac958cd9f49
+  changes: 2                    # our commits on top of the original's
 
 build:
   kind: hosted
