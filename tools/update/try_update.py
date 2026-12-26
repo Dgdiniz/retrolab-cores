@@ -63,6 +63,7 @@ import sys
 
 import originals
 from build_core import imports_of, names_apart  # originals puts its folder on the path
+from check_builds import words_of_a_session
 from javascript import title_of
 
 RERERE = ['-c', 'rerere.enabled=true', '-c', 'rerere.autoupdate=true']
@@ -194,17 +195,8 @@ def compare(manifest, in_use, trial, game, number, arguments, given):
         with open(os.path.join(trial, 'report.json'), encoding='utf-8') as handle:
             module = json.load(handle)['module']['file']
         command = ['node', os.path.join(arguments.host, 'tests', 'determinism.mjs'), os.path.join(trial, module), game['game'],
-                   '--frames', str(game.get('online_frames', 1500)), '--seeds', '1',
-                   '--late-port', str(game.get('late_port', 1))]
-        if manifest.get('draw_frames_run_again'):
-            command.append('--draw-again')
-        if 'select' in (game.get('opening') or []):
-            command += ['--hold', 'select']  # no coin, no match
-        for path in (game.get('system') or {}).values():
-            command += ['--system', path]
-        for word in named(options):
-            command += ['--option', word]
-        result = subprocess.run(command, capture_output=True, text=True)
+                   '--frames', str(game.get('online_frames', 1500)), '--seeds', '1']
+        result = subprocess.run(command + words_of_a_session(manifest, game, options), capture_output=True, text=True)
         said = [line.strip() for line in result.stdout.splitlines() if line.strip().startswith('FAIL')]
         lines.append('netplay: the determinism test passes' if result.returncode == 0
                      else 'NETPLAY: THE DETERMINISM TEST FAILS: %s' % ('; '.join(said) or result.stderr.strip()[-300:]))
@@ -272,20 +264,14 @@ def main():
     print('%s: %s → %s, %d of our %d commits on top' % (arguments.core, origin['commit'][:7], newest[:7], carried, had))
 
     # ---- 2. the build -------------------------------------------------------
-    app_path = arguments.app or os.path.join(arguments.work, 'update', 'app.json')
-    app = {}
-    if os.path.exists(app_path):
-        with open(app_path, encoding='utf-8') as handle:
-            app = json.load(handle).get(arguments.core) or {}
-    in_use = originals.builds_in_use(manifest, arguments.work)
-    served = [path for path in in_use if os.path.basename(path) == app.get('build')]
+    app = originals.kept_here('app.json', arguments.work, arguments.app).get(arguments.core) or {}
+    in_use = originals.build_in_use(manifest, app.get('build'), arguments.work)
     if not in_use:
         raise SystemExit('no build of the commit in use is in %s/out/%s: build it with tools/build/build_core.py' % (
             arguments.work, arguments.core))
-    if app.get('build') and not served:
+    if app.get('build') and os.path.basename(in_use) != app['build']:
         print('The app runs %s, which is not here: the comparison is with %s, of the same commit.' % (
-            app['build'], os.path.basename(in_use[0])))
-    in_use = (served or in_use)[0]
+            app['build'], os.path.basename(in_use)))
     if arguments.only_compare:
         trial = trial_of(arguments.core, commit, arguments.work)
         passed = None
@@ -300,11 +286,7 @@ def main():
         reports.append(report)
 
     # ---- 3. beside the one in use -------------------------------------------
-    games_path = arguments.games or os.path.join(arguments.work, 'update', 'games.json')
-    games = []
-    if os.path.exists(games_path):
-        with open(games_path, encoding='utf-8') as handle:
-            games = json.load(handle).get(arguments.core) or []
+    games = originals.kept_here('games.json', arguments.work, arguments.games).get(arguments.core) or []
     compared = []
     for number, game in enumerate(games, 1):
         lines = compare(manifest, in_use, trial, game, number, arguments, app.get('options') or {})
@@ -341,7 +323,7 @@ def main():
     text += ['- check %s: %s' % (check['name'], {True: 'passed', False: 'FAILED', None: 'not run'}[check['passed']]) for check in after['checks']]
     text += ['', '## With the games', '']
     if not compared:
-        text += ['No game is listed for this core in %s.' % games_path, '']
+        text += ['No game is listed for this core in games.json.', '']
     for name, number, lines in compared:
         text += ['### %s' % name, ''] + ['- %s' % line for line in lines] + ['']
     text += ['## The commits that can change our module', '']

@@ -120,6 +120,8 @@ otherwise:
 - `update/games.json`: the games each core is compared with. It names files
   of whoever runs this, so it never goes into the repository. Its form is in
   `try_update.py`.
+- `update/checked/`: what the build in use of each core passed with those
+  games. Each record names its build by its hashes, and no game.
 - `update/app.json`: what the app runs: each core's build, and the options it
   starts it with. The app writes it (`npm run --silent cores:in-use` there).
   Without it a core is compared on its own defaults, which are not what
@@ -165,6 +167,7 @@ read, so `cores:adopt` has no `--states` for it:
 ## The tests of these commands
 
     python3 tools/update/test_update.py
+    python3 tools/update/test_check_builds.py
     node --test tools/update/side_by_side.test.mjs
     python3 tools/build/test_build_core.py
     python3 tools/build/test_files_read.py

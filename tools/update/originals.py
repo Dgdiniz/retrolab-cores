@@ -246,6 +246,23 @@ def builds_in_use(manifest, work=WORK):
     return [path for _, path in sorted(found, reverse=True)]
 
 
+def build_in_use(manifest, served=None, work=WORK):
+    """Of those builds, the one the app says it runs; the newest when it says
+    none, or one that is not here. None when there is no build."""
+    builds = builds_in_use(manifest, work)
+    return next((path for path in builds if os.path.basename(path) == served), builds[0] if builds else None)
+
+
+def kept_here(name, work=WORK, path=None):
+    """What a file of the weekly update says that is of whoever runs it, and in
+    no repository: games.json, app.json. Nothing when there is no such file."""
+    path = path or os.path.join(work, 'update', name)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as handle:
+        return json.load(handle)
+
+
 def compiled_in(folder):
     """The files of the source a build read, from the list it wrote; None for a build with no list."""
     path = os.path.join(folder, 'compiled.json')
