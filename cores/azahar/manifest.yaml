@@ -1,12 +1,14 @@
 # Nintendo 3DS (Azahar). Built from our mirror of the original project: the
-# original's commit of 21 Dec 2026 with 29 changes on top, on the mirror's
-# retrolab branch. Twenty of them let it run in a browser: it compiles with
-# a 32-bit clang, for browser workers and with no encryption library, as one
-# archive; it draws with OpenGL ES 3.0, which is what WebGL 2 takes, with the
-# console's vertex programs run by the card; it never waits for the browser to
-# compile a program: until one is ready, what it would draw is drawn in two
-# steps or left out for a few frames, and one that is ready is kept when a
-# state is loaded; the code a game runs most is turned into WebAssembly as it
+# original's commit of 21 Dec 2026 with 30 changes on top, on the mirror's
+# retrolab branch. Twenty-one of them let it run in a browser: it compiles
+# with a 32-bit clang, for browser workers and with no encryption library, as
+# one archive; it draws with OpenGL ES 3.0, which is what WebGL 2 takes, with
+# the console's vertex programs run by the card; it does not wait for the
+# browser to compile a program: until one is ready, what it would draw is
+# drawn in two steps or left out for a few frames, and one that is ready is
+# kept when a state is loaded; where the browser cannot say when one is ready
+# (Firefox) it does wait, and draws in two steps what would take long to
+# compile whole; the code a game runs most is turned into WebAssembly as it
 # runs; and it opens the states of its other builds. The others tell the
 # frontend the console's own frame rate, end a game that can go no further,
 # give the console the same identity at every visit, read a game whose header
@@ -75,8 +77,8 @@ origin:
 mirror:
   repository: Dgdiniz/azahar
   branch: retrolab
-  commit: 77a50bb34851348a7ea3165c84f9f8ec81b7f64e
-  changes: 29                   # our commits on top of the original's
+  commit: 8e3cb46bbe68c82c58e76542522b3931536bf8ec
+  changes: 30                   # our commits on top of the original's
 
 build:
   kind: hosted
