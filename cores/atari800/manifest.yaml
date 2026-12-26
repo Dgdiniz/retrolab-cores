@@ -1,7 +1,7 @@
 # Atari 400, 800, XL and XE computers and the Atari 5200 (Atari800).
 # Built from our mirror of libretro's copy of Atari800, which is maintained:
-# its newest commit with our five changes on top, on the mirror's retrolab
-# branch. They make a state complete, so what follows a loaded state is what
+# its newest commit with our six changes on top, on the mirror's retrolab
+# branch. Five make a state complete, so what follows a loaded state is what
 # followed the save. After what the original keeps, which has the sound
 # between frames, a state keeps, behind a mark and numbers of our own, the
 # input's memory between frames, POKEY's pot scan, SKSTAT and SERIN, the
@@ -9,7 +9,9 @@
 # transfer; and the machine starts in the TV system the options choose, so a
 # state saved before the first frame holds it. The original's states still
 # load, its older ones too. Those of our builds before 8ab97cb do not: they
-# gave the original's next format number another meaning.
+# gave the original's next format number another meaning. The sixth keeps what
+# a program writes on its disks in disks/ of the save folder, one file for each
+# disk, and never writes the player's own file.
 #
 # The core runs without a BIOS, on AltirraOS and Altirra BASIC, which are
 # built into it; the 5200 in the same way, on Altirra's 5200 OS. It reads
@@ -26,8 +28,8 @@ origin:
 mirror:
   repository: Dgdiniz/libretro-atari800
   branch: retrolab
-  commit: 8ab97cb0aab3b0d8b2aeefef8717a78a17e31878
-  changes: 5                    # our commits on top of the original's
+  commit: eb6615a9d65d06a72576bae024e0ca5a464bba3c
+  changes: 6                    # our commits on top of the original's
 
 build:
   kind: hosted

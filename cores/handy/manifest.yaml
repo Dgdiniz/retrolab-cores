@@ -3,7 +3,8 @@
 # state keeps what the chips carry from one frame to the next (Mikie's
 # display, sound output and serial input; Susie's multiply sign and sprite
 # direction), the cartridge strobe's last level, and the rotation this
-# frontend gives the screen with the Select button's last level.
+# frontend gives the screen with the Select button's last level. The EEPROM of
+# a cartridge that saves in one is given as save memory.
 id: handy
 systems: [lynx]
 
@@ -14,8 +15,8 @@ origin:
 mirror:
   repository: Dgdiniz/libretro-handy
   branch: retrolab
-  commit: 46a627a092a28b83072bd90a01d1d314073fbee0
-  changes: 4                    # our commits on top of the original's
+  commit: 960dd39d84dcd81465a99d3da30beda460257658
+  changes: 5                    # our commits on top of the original's
 
 build:
   kind: hosted

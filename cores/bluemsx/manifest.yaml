@@ -1,10 +1,11 @@
 # MSX, MSX2 and MSX2+ (blueMSX). Built from our mirror of libretro's copy of
-# blueMSX, which is maintained: its newest commit with our three changes on
+# blueMSX, which is maintained: its newest commit with our four changes on
 # top, on the mirror's retrolab branch: a board's state save is called with
 # no argument (in WebAssembly the extra argument trapped, and no state could
-# be saved), a state no longer carries the date of the save, and a memory
+# be saved), a state no longer carries the date of the save, a memory
 # file's record is cleared when it is made, so two saves of one machine hold
-# the same bytes.
+# the same bytes, and the memory a cartridge keeps with a battery, or in a
+# flash chip, is given as save memory.
 #
 # The core runs a cartridge on C-BIOS, a free BIOS whose three machines
 # (MSX, MSX2, MSX2+) ship in its repository and go into the module, with the
@@ -21,8 +22,8 @@ origin:
 mirror:
   repository: Dgdiniz/blueMSX-libretro
   branch: retrolab
-  commit: 5667f22a282c267060a72af4cf8de7b8bb17e4d3
-  changes: 3                    # our commits on top of the original's
+  commit: 00a31e01d1aa5a97e4116d720a19998919b4700c
+  changes: 4                    # our commits on top of the original's
 
 build:
   kind: hosted

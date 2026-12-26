@@ -1,6 +1,6 @@
 {
   "compile_options": {
-    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O2 -ffast-math -fomit-frame-pointer": 67,
+    "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O2 -ffast-math -fomit-frame-pointer": 68,
     "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O2 -ffast-math -fomit-frame-pointer -fpermissive": 35
   },
   "imports": [
@@ -10,7 +10,9 @@
     "___syscall_mkdirat",
     "___syscall_openat",
     "___syscall_renameat",
+    "___syscall_rmdir",
     "___syscall_stat64",
+    "___syscall_unlinkat",
     "__abort_js",
     "__emscripten_memcpy_js",
     "__emscripten_throw_longjmp",
@@ -29,6 +31,6 @@
     "invoke_v",
     "invoke_vii"
   ],
-  "source": "9996bb806985bb601aca7efeb0108e1a8be0f87d4c9121b8b9cac25449390dd1",
+  "source": "036463a38074348d6cd4983ef4e1d8897d66cc95bb98469359a5052082fe78cd",
   "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)"
 }

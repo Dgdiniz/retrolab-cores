@@ -4,8 +4,9 @@
 # with our changes on top, one commit each, on the mirror's retrolab branch.
 # The cartridge clock starts from the frontend's calendar time, the unused
 # end of the 60Hz audio stage is cleared before a state is saved, the
-# patch the core makes to one game stays inside the cartridge image, and a
-# state an older core wrote loads without the sections it lacks.
+# patch the core makes to one game stays inside the cartridge image, a state
+# an older core wrote loads without the sections it lacks, and the console's
+# owner has no sex and no blood type set, as it leaves the factory.
 id: mednafen_wswan
 systems: [wonderswan]
 
@@ -16,8 +17,8 @@ origin:
 mirror:
   repository: Dgdiniz/beetle-wswan-libretro
   branch: retrolab
-  commit: 9dff97542a918cdd8298d1d829bf93863bbbfda2
-  changes: 4                    # our commits on top of the original's
+  commit: f6f1e6460a0fd0d109d86bb450bce83f2f3a497e
+  changes: 5                    # our commits on top of the original's
 
 build:
   kind: hosted

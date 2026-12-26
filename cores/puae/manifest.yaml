@@ -1,12 +1,14 @@
 # Amiga (PUAE). Built from our mirror of the original project: its newest
-# commit with our change on top, on the mirror's retrolab branch: five
+# commit with our three changes on top, on the mirror's retrolab branch. Five
 # libretro stubs are defined with the signatures their headers declare, which
-# the WebAssembly linker otherwise turns into a trap at the game's load.
-# Today's package was built from the EmulatorJS fork, whose own commits fix
-# the same calls the other way and build it with threads.
+# the WebAssembly linker otherwise turns into a trap at the game's load. With
+# the core's Floppy Write Redirect on, what a game writes on a floppy goes to
+# disks/ in the save folder, one file for each disk, about a second after its
+# last write, and the player's own file is never written. And the memory map is
+# given again once the machine's memory moves, as it does on a reset.
 #
-# Not yet in the app: two runs of the same game differ from the start, and the
-# core needs the host's keyboard and mouse, which the host does not give yet.
+# Two runs of the same game differ from the start, and the core reads the
+# computer's keyboard and mouse.
 id: puae
 systems: [amiga]
 
@@ -17,8 +19,8 @@ origin:
 mirror:
   repository: Dgdiniz/libretro-uae
   branch: retrolab
-  commit: aa42f2428918f1ecb8b495371c8e3921b16a6042
-  changes: 1                    # our commits on top of the original's
+  commit: 3c4d479100948c0b37a2ff02d9303dc267329ba2
+  changes: 3                    # our commits on top of the original's
 
 build:
   kind: hosted
