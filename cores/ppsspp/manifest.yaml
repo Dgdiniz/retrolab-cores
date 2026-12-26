@@ -1,5 +1,5 @@
 # PlayStation Portable (PPSSPP). Built from our mirror of the original
-# project: its version 2.0.2, of 22 Dec 2026, with nine changes on top, on the
+# project: its version 2.0.2, of 22 Dec 2026, with eleven changes on top, on the
 # mirror's retrolab branch. Three let it run in a browser: it compiles with
 # Emscripten, does in place what it does elsewhere on threads of its own, and
 # draws with OpenGL ES 3.0, which is what WebGL 2 takes. Three make it fast
@@ -8,9 +8,11 @@
 # interpreted; the dot products of the console's vector unit, worked out four
 # at once; and a draw's vertices, decoded one step at a time. The others leave
 # the console's firmware on the disc, give the console the same identity at
-# every visit, and end a game that can go no further, with why. Five of the
-# commits hold code from PlayAgain's PPSSPP for the browser
-# (https://playagain.app/cores/ppsspp/README.md, GPL-3.0-or-later), and say so.
+# every visit, end a game that can go no further, with why, change the disc of
+# a game of several, and run what a memory editor writes over code the game has
+# already run. Five of the commits hold code from PlayAgain's PPSSPP for the
+# browser (https://playagain.app/cores/ppsspp/README.md, GPL-3.0-or-later), and
+# say so.
 #
 # It draws with the graphics card, by the project's OpenGL renderer. The module
 # has one thread, so its page need not be isolated from other sites.
@@ -23,8 +25,9 @@
 # What a game saves is a folder for each save under PSP/SAVEDATA in the save
 # folder, as on the console's memory stick. A state takes 34 to 42 MB.
 #
-# The port has no way to change discs: a game of two goes no further than its
-# first.
+# A game of several discs is a playlist with one memory stick for all of them.
+# The disc changes only while the game lets the player change it, as on the
+# console; the core refuses at any other time.
 id: ppsspp
 systems: [psp]
 
@@ -50,8 +53,8 @@ origin:
 mirror:
   repository: Dgdiniz/ppsspp
   branch: retrolab
-  commit: d10ba6baff1b09490923066fe2a67d7f2113b965
-  changes: 9
+  commit: cc0c1707798ff3f627aee9b1987cc56fa9070a07
+  changes: 11
 
 build:
   kind: hosted
