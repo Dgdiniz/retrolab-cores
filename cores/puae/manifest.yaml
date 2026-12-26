@@ -1,12 +1,14 @@
 # Amiga (PUAE). Built from our mirror of the original project: its newest
-# commit with our four changes on top, on the mirror's retrolab branch. Five
+# commit with our five changes on top, on the mirror's retrolab branch. Five
 # libretro stubs are defined with the signatures their headers declare, which
 # the WebAssembly linker otherwise turns into a trap at the game's load. With
 # the core's Floppy Write Redirect on, what a game writes on a floppy goes to
 # disks/ in the save folder, one file for each disk, about a second after its
 # last write, and the player's own file is never written. And the memory map
 # gives each memory at the address the processor sees it at, and again once the
-# machine's memory moves, as it does on a reset.
+# machine's memory moves, as it does on a reset. The drives made of files (a
+# WHDLoad package's) and the hard disk images answer the Amiga as it asks: the
+# module has no thread to answer from, and those games stood on a blank screen.
 #
 # Two runs of the same game differ from the start, and the core reads the
 # computer's keyboard and mouse.
@@ -20,8 +22,8 @@ origin:
 mirror:
   repository: Dgdiniz/libretro-uae
   branch: retrolab
-  commit: fdbec461c48d6ac7d163009a862635fe51a96a68
-  changes: 4                    # our commits on top of the original's
+  commit: 76cd9d1ff3c3fb34aab06067f077b73a271ea562
+  changes: 5                    # our commits on top of the original's
 
 build:
   kind: hosted
