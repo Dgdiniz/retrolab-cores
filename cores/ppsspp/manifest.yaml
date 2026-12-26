@@ -126,6 +126,28 @@ build:
     - {from: assets/lang/zh_CN.ini, to: PPSSPP/lang/zh_CN.ini}
     - {from: assets/lang/zh_TW.ini, to: PPSSPP/lang/zh_TW.ini}
 
+# The recompiler writes small WebAssembly modules as a game runs, and only
+# JavaScript can have the browser compile one.
+javascript:
+  - kind: library
+    name: Core/MIPS/Wasm/pa_wasmjit.js
+    sha256: fc74f68e5c30b5855c0f4dc91ece6e3b51c4fe7a6056e1db20991b43dedc7ff9
+    for: >-
+      PlayAgain's, for its recompiler. Compiles those modules from the bytes
+      the recompiler wrote in the core's memory, starts them, puts their
+      functions in the core's own table, and empties or copies places of it.
+      All a module is given is the core's own memory and table, so it reaches
+      nothing the core does not. It also asks the browser whether it takes
+      modules with tail calls, and keeps the last error in words for the core.
+  - kind: function
+    name: runs_on_iphone_or_ipad
+    sha256: 4f59e7f4ff4f21eaa0654d032509a9115afcb7cee5cc6c629137eb73dbcce94f
+    for: >-
+      Reads the browser's name, and whether the screen takes more than one
+      finger, to know an iPhone or an iPad, where a page is closed as the game
+      opens unless the recompiler does without tail calls. The answer stays in
+      the core.
+
 # aemu_postoffice is under version 3 of the GNU GPL alone, so the whole build
 # is distributed under it.
 license:

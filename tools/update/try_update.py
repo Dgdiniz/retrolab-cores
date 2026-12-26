@@ -62,6 +62,8 @@ import subprocess
 import sys
 
 import originals
+from build_core import imports_of, names_apart  # originals puts its folder on the path
+from javascript import title_of
 
 RERERE = ['-c', 'rerere.enabled=true', '-c', 'rerere.autoupdate=true']
 
@@ -292,7 +294,10 @@ def main():
     reports = []
     for path in (in_use, trial):
         with open(os.path.join(path, 'report.json'), encoding='utf-8') as handle:
-            reports.append(json.load(handle))
+            report = json.load(handle)
+        # Read from the module itself: an older report has the letters the names are shortened to.
+        report['imports'] = imports_of(os.path.join(path, report['wasm']['file']), os.path.join(path, report['module']['file']))
+        reports.append(report)
 
     # ---- 3. beside the one in use -------------------------------------------
     games_path = arguments.games or os.path.join(arguments.work, 'update', 'games.json')
@@ -314,6 +319,9 @@ def main():
     reaching = [one for one in commits if originals.reaches(one['files'], compiled)]
     licences = originals.by_kind(originals.difference(store, origin['commit'], newest), compiled).get(originals.LICENSED, [])
     before, after = reports
+    imported = names_apart(before['imports'], after['imports'])
+    brought = (['+' + title_of(piece) for piece in after['trial']['javascript_unread']]
+               + ['-' + title_of(entry) for entry in after['trial']['javascript_gone']])
     text = [
         '# %s, tried on %s' % (arguments.core, datetime.date.today().isoformat()), '',
         '%s from %s to %s: %s, %d of which can change our module. %d of our %s on top%s.' % (
@@ -324,9 +332,8 @@ def main():
         '## The build', '',
         '- in use: %s; tried: %s' % (before['build_id'], after['build_id']),
         '- the module: %s' % size_line(before['wasm']['bytes'], after['wasm']['bytes']),
-        '- what it imports: %s' % ('the same' if before['imports'] == after['imports'] else 'NOT THE SAME: %s' % ', '.join(
-            ['+' + name for name in after['imports'] if name not in before['imports']]
-            + ['-' + name for name in before['imports'] if name not in after['imports']])),
+        '- what it imports: %s' % ('; '.join(imported) and 'NOT THE SAME: %s' % ', '.join(imported) or 'the same'),
+        '- the JavaScript it brings: %s' % ('; '.join(brought) and 'NOT WHAT WAS READ: %s' % '; '.join(brought) or 'what the manifest names'),
         '- how it is compiled: %s' % ('; '.join(after['trial']['options_apart']) and 'NOT THE SAME: %s' % '; '.join(after['trial']['options_apart'])
                                       or 'the same options'),
         '- %s' % linked_with(before, after),

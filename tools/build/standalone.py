@@ -64,13 +64,18 @@ def inputs_of(objects, target, tree, environment, run):
     return found
 
 
+def source_of(path, tree, objects):
+    """Where a file of the build is: in the build's folder, or in the source when its path begins with {tree}."""
+    return os.path.join(tree, path[len('{tree}/'):]) if path.startswith('{tree}/') else os.path.join(objects, path)
+
+
 def copy_files(entries, tree, objects, out):
     """Copy the files that are the build to the artifact, each from the build's folder, or from the source
     when its path begins with {tree}. Returns their names, in the manifest's order."""
     names = []
     for entry in entries:
         path = entry['from']
-        source = os.path.join(tree, path[len('{tree}/'):]) if path.startswith('{tree}/') else os.path.join(objects, path)
+        source = source_of(path, tree, objects)
         if not os.path.isfile(source):
             raise SystemExit('the build left no %s' % path)
         name = entry.get('to') or os.path.basename(path)

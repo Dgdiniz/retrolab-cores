@@ -120,6 +120,102 @@ build:
     - _pcsx2web_surface_size
     - _pcsx2web_vsync_count
 
+# What only JavaScript can do, for an emulator of this size: the port's own
+# pieces first. SDL is linked for the parts of the emulator that name it, and
+# comes with pieces of its own. None of them runs here: the port gives its
+# sound to the page and takes the pads' buttons from it.
+javascript:
+  - kind: library
+    name: pcsx2/wasm/WasmJitRuntime.js
+    sha256: d01456319005046d90ecbd7147564c306009575de6f91ba1128fcb2d549eba1b
+    for: >-
+      For the recompilers, which write small WebAssembly modules as a game
+      runs. Compiles one from its bytes in the core's memory, starts it, and
+      puts its functions in the core's own table or takes them out. A module
+      is given the core's own memory, table and functions, and nothing else.
+      It also reads the browser's name, for the log.
+  - kind: library
+    name: pcsx2/GS/Renderers/WebGPU/webgpu_host.js
+    sha256: 41e7b7a652a90f994651fcadacc39795cbb5aec27b8c59e25aca69b5f2194860
+    for: >-
+      For the renderer. Makes the canvas it draws on, which is on no page, and
+      hands each picture to the page through a channel of messages, with word
+      of which renderer is in use or why it changed. Writes to and reads from
+      the graphics card's buffers without holding the renderer, lets it sleep,
+      and asks for 64 MB it never uses every 300 pictures, to have the browser
+      give back what earlier ones held.
+  - kind: function
+    name: __asyncjs__pcsx2_futex_wait_suspending
+    sha256: 40a576abd554291b2decdd19402fbb52e00ac46c19e28a1e8686fb5f928ad921
+    for: >-
+      Has a thread wait for a word of the shared memory to change without
+      holding its worker, whose messages go on being read.
+  - kind: inline
+    sha256: 5a83431dafd27bb719d178a85e0c40e1d9c57182831d6ba60a302703898e7138
+    for: Takes the sound output the page made and left in Module.pcsx2webAudioContext.
+  - kind: inline
+    sha256: 1a65920aadceabda8d5e831b1badcc6272eb3f418a9fffc41eaafa33c61a8d7b
+    for: >-
+      Hands the page the node its sound comes from, by the function the page
+      left in Module.pcsx2webAudioReady, or tells it that there is none.
+  - kind: script
+    name: pcsx2-wasm/jspi-fallback.js
+    sha256: 30fef5e60eb2b131e57b2b5bf6105831922bfefb4740ac9ba1e52c8318ecced4
+    for: >-
+      In a browser that cannot suspend WebAssembly, puts two functions that
+      change nothing in the place of the two it lacks, so that the module
+      starts. The renderer then draws by the processor.
+  - kind: file
+    name: pcsx2-wasm/web/disc-worker.js
+    sha256: 4ab427b1383240143ec8508889363d5ea4c6150304d4b87d52461928fb174432
+    for: >-
+      Reads the disc for the emulator, in a worker of its own, from what the
+      page hands it: a file, or an address that gives parts of one. That
+      address is all it ever asks the network for. What it read goes in the
+      memory the two share, and its state to the page. It holds a lock of the
+      browser's while it lives, by a name the page gives, so that the page can
+      tell when it is gone.
+  - kind: inline
+    sha256: ed8dd720c443ef66295e3031ba6905714cd54aa18823ad46c8bd5667301e57ee
+    for: SDL's, from its start. Makes the table its other pieces keep things in.
+  - kind: inline
+    sha256:
+      - 28946d6555205d55b5a831624b2bae875113c2b900dc5b360a5b2df9caac7583
+      - 8a98866ec2f34f36f3a2f5cecb41c41b950fc0c17d7af1c162ea7828bb0462b9
+      - e33896e647e194c6baa20d58249e79e0c1a3a2e2dfad087fc1ebd67fccd3fb86
+      - 3192413c3979487c7c84b020bd9cc5e0ae558ef3bc2e3f2c6b8fdeca9d3ed742
+      - 20fc3387dbe4a29b121144bfc865f6d26c0b0a303d4fc7147aab7f366a2ce06a
+      - ded9a755191817501430fd26730bbcd08ca70ca7b105b183a97cc39b9dc7287c
+      - 1d51d796f9edd7c404786f4dc27982eb8147f4af109e605ebef0b649eb6208c2
+      - fadcabfa2a384c9dd9ceda9b9de39e18a4d769075817727899e9c5a17288c6b5
+      - 651b0f845bf7dd79752ff8b5be2cfa25a0f3865d3a2d7143c33ca99a50612a5d
+    for: >-
+      SDL's, for sound. They open the page's sound output, play what the core
+      wrote in its memory, and close it. The fifth and the last would record:
+      the fifth asks the browser for the microphone, and the browser asks the
+      player. Only a program that opens a recording device reaches them, and
+      this one opens none.
+  - kind: inline
+    sha256:
+      - a9eee5f5fdea221e3737e58e9149bdf4aa80338c4ba7211f16cbcc10e00b137e
+      - ab291a662c11d537a71dd6c5109eb7cacd63608f91c059502bbfeed4ba1c3c04
+      - aa59f0d27811431d820c91f25583b7f023efe66b1621d8e336d3372edaed9488
+    for: SDL's, for sound that nobody hears. A timer in place of a sound output.
+  - kind: inline
+    sha256:
+      - 58ec36e4aae8279df928fa354bb08e81102839c045c714b66fa1e6538bef3555
+      - 6ac8ebfbdc74875a43211ffb7565c829ab26f6b6956e0c2d867cb4b0ba2db22e
+      - 2fc43ad5cabc936c077f400c704ab7d58fc195096ba920a11dba0524c3877b84
+      - a4d4f2825c2e196df5e81dc30327628fd97c015cc237726aa49d1ef6e5b12913
+      - 99caa42e1ac3b10e6fd1402880ca3f7032b278a538da2d69b52472c922e11811
+      - a5adc676821a1915be2031d5075e8d87f9d08e707afacd7e80d15235a21fdca8
+      - 53504cf8e8c1bd1a77c92918c6e0d011e360a642aa2ca987dda05d2c91113174
+      - 0299b15b88924a0720b4e013b7cfe0322fd5898d28e6951c9af070d27134c13a
+    for: >-
+      SDL's, for gamepads. They read what the browser says of each one, its
+      name, its maker and whether it shakes, and the name of the system, and
+      make one shake.
+
 license:
   spdx: GPL-3.0-or-later
 

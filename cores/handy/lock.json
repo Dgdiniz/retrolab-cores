@@ -3,18 +3,18 @@
     "-fignore-exceptions -mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr -O2 -DNDEBUG -fomit-frame-pointer": 25
   },
   "imports": [
-    "a.a",
-    "a.b",
-    "a.c",
-    "a.d",
-    "a.e",
-    "a.f",
-    "a.g",
-    "a.h",
-    "a.i",
-    "a.j",
-    "a.k",
-    "a.l"
+    "___syscall_fcntl64",
+    "___syscall_ioctl",
+    "___syscall_openat",
+    "___syscall_stat64",
+    "__abort_js",
+    "__emscripten_memcpy_js",
+    "_clock_time_get",
+    "_emscripten_resize_heap",
+    "_fd_close",
+    "_fd_read",
+    "_fd_seek",
+    "_fd_write"
   ],
   "source": "a91ec328b3056a6ff1f27e9eafe3f0b89dfe086d64bb1212bede54194f681a89",
   "toolchain": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)"

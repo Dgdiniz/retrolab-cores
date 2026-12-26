@@ -28,6 +28,26 @@ build:
   # the libco backend switches threads with Asyncify.
   link: [-sINITIAL_MEMORY=67108864, -sASYNCIFY]
 
+# Our libco backend: WebAssembly cannot leave one function in the middle and
+# go on in another, and Emscripten's Asyncify, which does it, is called from
+# JavaScript.
+javascript:
+  - kind: function
+    name: co_emscripten_run
+    sha256: 663e5643d16337a7f279c72609b434d3e2981d72370005e3d2df9fa6ae881f13
+    for: >-
+      Runs the console's processors by turns, each one's code on a stack of
+      its own in the module's memory. It has Asyncify take one up where it
+      stopped, and reads from memory which goes next. It uses nothing outside
+      the module.
+  - kind: function
+    name: __asyncjs__co_emscripten_stop
+    sha256: e34d6c0932cca3781fe9e3a46651ef22f004e8b892193dad6c34b01e6d1f7bc9
+    for: >-
+      Stops the one that runs, for another to go on. It writes down which is
+      next, has Asyncify put the stack away and, when the code is taken up
+      again, says that it is back. It uses nothing outside the module.
+
 # bsnes is under the GPL 3 or later; libco and nall under ISC.
 license:
   spdx: GPL-3.0-or-later AND ISC

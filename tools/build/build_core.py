@@ -17,7 +17,9 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
   4. link the library with the host into one module, with the files of
      the source the core reads from its system folder when the manifest
      names some (build: system_files:);
-  5. list what the module imports and compare with the lock;
+  5. list what the module imports and compare with the lock, and the
+     JavaScript the core brings and compare with what the manifest names of
+     it (javascript:);
   6. run the checks, with the game the manifest names when it names one
      that is free to run (a file, or a script of ours that writes one);
   7. write the artifact: the module, a report, the list of the source's files
@@ -47,7 +49,7 @@ Run it where the Emscripten tools are on the path (emsdk_env.sh).
 
 The manifest says what to build; cores/<id>/lock.json says what a build of
 it must find: the SHA-256 of each source archive, the toolchain, and the
-list of what the module imports. A build that finds something else stops.
+names of what the module imports. A build that finds something else stops.
 --record writes the lock from this build, for a first build or after a
 change that was meant.
 
@@ -78,6 +80,12 @@ does not. The options the source was compiled with are kept as well, in the
 report and in the lock: a makefile may leave one out in silence, by a test
 of the compiler that fails, and a build whose options are not the lock's
 stops.
+
+A core's C or C++ can carry JavaScript, which runs with the page's powers. The
+link writes down what it was given of it (javascript_linked.py), and a build
+that brings a piece the manifest does not name stops and shows it;
+javascript.py says how a manifest names one. The lock holds none of it, so
+--record takes none: a person reads each piece and writes what it is for.
 
 A core that draws with the graphics card (build: gpu: true) is linked with
 the host's WebGL 2 side, which gives it OpenGL ES 3.0 on a canvas of the
@@ -117,6 +125,7 @@ folder given to the core as its system directory, so the module carries
 them and its record covers them.
 """
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -131,6 +140,7 @@ import time
 import yaml
 
 import downloads
+import javascript
 import standalone
 import toolchain
 from downloads import sha256_of
@@ -460,12 +470,34 @@ def ports_sources(ports, environment):
             if name.endswith(('.zip', '.tar.gz', '.tar.xz', '.tar.bz2', '.tgz')) and re.split(r'[.\-]', name)[0] in ports]
 
 
-def imports_of(wasm):
-    script = (
+def imports_of(wasm, script):
+    """What a module asks of the page, by the names its script gives them: a
+    function of C has one underscore more there, and one whose body is
+    JavaScript has its own name. In the module itself the compiler shortens
+    them to letters, which are others as soon as one import comes or goes; the
+    table that says which is which is in the script."""
+    asked = json.loads(run(['node', '-e', (
         "const fs=require('fs');const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));"
-        "console.log(JSON.stringify(WebAssembly.Module.imports(m).map(i=>i.module+'.'+i.name).sort()))"
-    )
-    return json.loads(run(['node', '-e', script, wasm]))
+        "console.log(JSON.stringify(WebAssembly.Module.imports(m).map(i=>i.name)))"), wasm]))
+    with open(script, encoding='utf-8') as handle:
+        tables = re.findall(r'\bwasmImports\s*=\s*\{([^{}]*)\}', handle.read())
+    if len(tables) != 1:
+        raise SystemExit('%s holds %d tables of what the module imports, not one' % (os.path.basename(script), len(tables)))
+    # An entry is short:name, or the name alone when it is not shortened.
+    names = {}
+    for entry in tables[0].split(','):
+        short, _, name = entry.strip().partition(':')
+        names[short.strip('"\'')] = name.strip() or short
+    unnamed = [short for short in asked if short not in names]
+    if unnamed:
+        raise SystemExit('%s does not say what the module imports as %s' % (os.path.basename(script), ', '.join(unnamed)))
+    return sorted(names[short] for short in asked)
+
+
+def names_apart(before, after):
+    """What came into a list of names, and what left it."""
+    before, after = collections.Counter(before), collections.Counter(after)
+    return ['+' + name for name in sorted((after - before).elements())] + ['-' + name for name in sorted((before - after).elements())]
 
 
 def main():
@@ -580,6 +612,10 @@ def main():
     lists = os.path.join(tree, '_rl_files_read')
     os.makedirs(lists)
     listing = dict(compile_environment, EM_COMPILER_WRAPPER=os.path.join(HERE, 'files_read.py'), RL_FILES_READ=lists)
+    # The link writes down the JavaScript it is given, for this build to be
+    # held to what the manifest names.
+    linked = os.path.join(tree, '_rl_javascript')
+    os.makedirs(linked)
     # Emscripten ships some libraries as ports, which the first build that
     # names one fetches and builds into the compiler's cache. A core whose own
     # sources include a port's headers when they compile names the port in its
@@ -611,7 +647,7 @@ def main():
             + [argument.replace('{tree}', os.path.realpath(tree)) for argument in build.get('arguments') or []],
             env=compile_environment)
         said = run(['cmake', '--build', objects, '--target', build['target'], '--parallel', str(arguments.jobs)],
-                   env=listing)
+                   env=javascript.watched(listing, linked) if alone else listing)
         library = None if alone else os.path.join(objects, build['library'])
     else:
         raise SystemExit('the manifest names a build system this script does not know: %s' % system)
@@ -676,18 +712,28 @@ def main():
         # Its own CMake files linked it: the files that are the build are copied out.
         names = standalone.copy_files(build['files'], tree, objects, out)
         module, wasm = (os.path.join(out, next(name for name in names if name.endswith(ending))) for ending in ('.js', '.wasm'))
+        # The first script is the module's own; another is one the app or the module starts.
+        scripts = [standalone.source_of(entry['from'], tree, objects)
+                   for entry in build['files'] if entry['from'].endswith(('.js', '.mjs'))]
+        given, beside = javascript.given_to(scripts[0], linked), scripts[1:]
     else:
         module = os.path.join(out, '%s_rl.mjs' % arguments.core)
         link_environment = dict(terminal, RL_HOST_DIR=os.path.join(arguments.host, 'host'))
         link_environment.pop('EMCC_CFLAGS', None)
         link_options = [option.replace('{tree}', os.path.realpath(tree)) for option in build.get('link') or []]
         run([os.path.join(HERE, 'link_module.sh'), library, module] + (['--gpu'] if build.get('gpu') else [])
-            + link_options + system_file_arguments(system_files, tree), env=link_environment)
+            + link_options + system_file_arguments(system_files, tree), env=javascript.watched(link_environment, linked))
         wasm = module[:-4] + '.wasm'
+        given, beside = javascript.given_to(module, linked), ()
 
-    # ---- 5. what the module imports -----------------------------------------
-    imports = imports_of(wasm)
-    lock.check('imports', imports, 'list of what the module imports')
+    # ---- 5. what the module imports, and the JavaScript it brings -----------
+    imports = imports_of(wasm, module)
+    lock.check('imports', imports, 'list of what the module imports', apart=names_apart)
+    pieces, unread, gone = javascript.read_already(
+        javascript.pieces_of(given, tree, None if alone else os.path.join(arguments.host, 'host'), beside, imports),
+        manifest.get('javascript') or [])
+    if (unread or gone) and not arguments.trial:
+        raise SystemExit(javascript.words_of(unread, gone))
 
     # ---- 6. the checks ------------------------------------------------------
     checks = []
@@ -773,11 +819,13 @@ def main():
         **({'package': dict(file=build['package'], holds=packed, bytes=os.path.getsize(package), sha256=sha256_of(package)),
             'tools': build['tools']} if alone else {}),
         'imports': imports,
+        'javascript': pieces,
         'license': manifest.get('license'),
         'files_compiled': len(compiled),
         'compile_options': options,
         **({'trial': {'lock_differences': lock.differences,
-                      'options_apart': options_apart(lock.expected.get('compile_options') or {}, options)}}
+                      'options_apart': options_apart(lock.expected.get('compile_options') or {}, options),
+                      'javascript_unread': unread, 'javascript_gone': gone}}
            if arguments.trial else {}),
         'checks': checks,
         'cost': {'compile_seconds': round(compile_seconds, 1), 'total_seconds': round(time.time() - started, 1),

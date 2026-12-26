@@ -94,6 +94,33 @@ build:
     - -sINITIAL_MEMORY=268435456
     - -sMAXIMUM_MEMORY=4294967296
 
+# Our recompilers write small WebAssembly modules as a game runs, and only
+# JavaScript can have the browser compile one.
+javascript:
+  - kind: function
+    name: flycast_instantiate
+    sha256: 0fddb441894f7621b7dc239de87563c06fae63831d30428ce2f0c506693ee83b
+    for: >-
+      Compiles one of those modules from the bytes the recompiler wrote in the
+      core's memory, and starts it. All it is given is the core's own memory
+      and table of functions, so it reaches nothing the core does not. When
+      the browser refuses it, it says so in the log and the core goes on
+      without it.
+  - kind: function
+    name: flycast_growTable
+    sha256: 71e14d159f1e2b31ab4eb72de3539955943f50e28bd412514c459b9f4e12eedd
+    for: Makes room for more functions in the core's own table, and says where the room begins.
+  - kind: function
+    name: flycast_setEntry
+    sha256: 5df95528b500c4076e5d225a5d8faef158a3f095ac7d0fe7e633f7a6167ff5bc
+    for: Puts one of the table's functions in another of its places too.
+  - kind: function
+    name: flycast_hasTailCalls
+    sha256: 439d54e02e68b2db7026aab3da8dd2debc7fc07ef1eab262c2f30af5a6ed51bf
+    for: >-
+      Asks the browser whether it takes modules with tail calls, by having it
+      check one of 26 bytes, which is never run.
+
 # Flycast's files are under the GNU GPL version 2 or later, and Nick Somers's
 # port under version 2, so the build is distributed under version 2. picoTCP
 # is under version 2 or 3. The list of arcade games, from MAME, is under the

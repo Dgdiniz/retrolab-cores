@@ -73,6 +73,8 @@ never came back is reported as that.
 | `THE NEW BUILD COMPLAINS` | The original asks for something it did not ask for before, or fails where it did not. |
 | `NETPLAY: THE DETERMINISM TEST FAILS` | The core cannot stay in online play as it is. |
 | `OPTION GONE`, or a value gone | The app may be setting it: look there. |
+| `what it imports: NOT THE SAME` | The core asks the page for something else. Each name is a function of the compiler's, or one whose body is JavaScript: a file, a clock, a socket. Know why before taking it. |
+| `the JavaScript it brings: NOT WHAT WAS READ` | It runs with the page's powers. Each new piece is in the trial's `report.json` (`javascript_unread`), whole or by its path in the source: read it, and name it in the manifest (`javascript:`) with what it is for. The next step refuses it until then. |
 | `how it is compiled: NOT THE SAME` | The makefile asks the compiler for something else, or its test of an option failed. An optimization that is gone costs speed in every game: find out why before anything else. |
 | A licence file changed | Read it before anything else. |
 | A frame takes much longer | Measure again with nothing else running (`--only-compare`), then weigh: one run may be 10% off. |
@@ -165,3 +167,5 @@ read, so `cores:adopt` has no `--states` for it:
     python3 tools/update/test_update.py
     node --test tools/update/side_by_side.test.mjs
     python3 tools/build/test_files_read.py
+    python3 tools/build/test_javascript.py
+    python3 tools/build/test_standalone.py

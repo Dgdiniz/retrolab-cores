@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 
+from javascript import title_of
+
 
 def folder_bytes(path):
     if not os.path.isdir(path):
@@ -54,7 +56,9 @@ def main():
     rows = [
         ('build', report['build_id'] if report else 'no report: the build failed'),
         ('wasm', '%d bytes, SHA-256 %s' % (report['wasm']['bytes'], report['wasm']['sha256']) if report else '—'),
-        ('JavaScript', 'SHA-256 %s' % report['module']['sha256'] if report else '—'),
+        ('script', 'SHA-256 %s' % report['module']['sha256'] if report else '—'),
+        ('JavaScript of its own', ', '.join(title_of(piece).replace('|', '\\|') for piece in report['javascript']
+                                            if piece['from'] == 'core') or 'none' if report else '—'),
         ('checks', ', '.join('%s %s' % (check['name'], {True: 'passed', False: 'FAILED', None: 'not run'}[check['passed']])
                              for check in report['checks']) if report else '—'),
         ('compile', '%s s' % report['cost']['compile_seconds'] if report else '—'),

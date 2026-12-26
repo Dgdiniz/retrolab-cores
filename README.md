@@ -29,7 +29,10 @@ link it, with no host, and the app that runs it calls its functions.
   then gives it OpenGL ES 3.0 by WebGL 2, on a canvas the page hands over),
   the files of its own source the core reads from its system folder
   and is free to ship with (`system_files`, put in the module there), the
-  licence, and a game free to run when there is one. For an emulator that is
+  JavaScript the core brings of its own, each piece by its hash and with what
+  it is for (`javascript`: it would run with the page's powers, so a build
+  that brings one nobody read stops and shows it), the licence, and a game
+  free to run when there is one. For an emulator that is
   no libretro core (`kind: standalone`) it also names the tools it is built
   with (`tools`, brought by the first build), the libraries its own script
   builds and the archives that script would download (`libraries`), the files
@@ -37,7 +40,7 @@ link it, with no host, and the app that runs it calls its functions.
   the archive the app takes them in (`package`).
 - `cores/<id>/lock.json` says what a build must find: the SHA-256 of each
   source archive (and of each library's and tool's a manifest names), the
-  toolchain, the options its files are compiled with, and the list of what
+  toolchain, the options its files are compiled with, and the names of what
   the module imports. A build that finds something else stops.
 - `patches/<id>/`, when a core has one, holds a change that is not on a
   mirror yet, one file each, applied in order, opening with what it
@@ -49,7 +52,9 @@ link it, with no host, and the app that runs it calls its functions.
 - `tools/build/` builds: `build_core.py` is the one command;
   `gather_objects.sh` stands where a makefile would link; `files_read.py`
   runs each compile and asks, apart, which files it reads; `link_module.sh`
-  links a core with the host; `standalone.py` does what an emulator that is
+  links a core with the host; `javascript_linked.py` runs each link and writes
+  down the JavaScript it was given, which `javascript.py` holds to what the
+  manifest names; `standalone.py` does what an emulator that is
   no libretro core asks for beyond the rest, `toolchain.py` brings the tools
   a manifest names, and `downloads.py` fetches what is not on a code host.
 - `tools/freeze/` records and copies the packages in use before this

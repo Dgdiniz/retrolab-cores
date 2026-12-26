@@ -17,6 +17,9 @@ usage: accept_update.py <core id>          says what it would do
      writes the lock. The module has to be, byte for byte, the one that was
      tried.
 
+An update that brings JavaScript the manifest does not name (javascript:) is
+refused before anything is published: read the piece, and name it there.
+
 What is left to do, which it says at the end: commit the manifest and the
 lock, and put the build in the app.
 """
@@ -27,6 +30,7 @@ import subprocess
 import sys
 
 import originals
+import javascript  # originals puts its folder on the path
 
 
 def push_address(mirror):
@@ -95,6 +99,9 @@ def main():
     with open(os.path.join(trial, 'report.json'), encoding='utf-8') as handle:
         tried = json.load(handle)
     submodules = {submodule['path']: submodule['commit'] for submodule in tried['origin']['submodules']}
+    _, unread, gone = javascript.read_already(tried.get('javascript') or [], manifest.get('javascript') or [])
+    if unread or gone:
+        raise SystemExit(javascript.words_of(unread, gone))
 
     manifest_path = os.path.join(originals.REPO, 'cores', arguments.core, 'manifest.yaml')
     with open(manifest_path, encoding='utf-8') as handle:
