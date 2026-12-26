@@ -104,6 +104,20 @@ never used there, reads it back, and points the app's catalog, its record of
 hashes and its licences page at it. The app's own tests and a commit there
 finish it.
 
+**6. Write down what it passes.** Once the app has the build, from the app's
+folder and then from this one:
+
+    npm run --silent cores:in-use > ~/cores/work/update/app.json
+
+    python3 tools/update/check_builds.py
+    python3 tools/page/make_page.py --seals <the app's folder>/src/services/systems/core-seals.json
+
+The first says what the app runs now. The second plays the core's games on the
+new build, seconds or minutes each, and keeps what it passed. The third makes
+`CORES.md`, the page anyone can read, from that, from what the builds wrote
+down, and from the browsers the app has a seal for. Read what changed in it,
+and commit it.
+
 ## What is kept, and where
 
 Everything is under the work folder, `~/cores/work` unless `--work` says
@@ -169,6 +183,7 @@ read, so `cores:adopt` has no `--states` for it:
     python3 tools/update/test_update.py
     python3 tools/update/test_check_builds.py
     node --test tools/update/side_by_side.test.mjs
+    python3 tools/page/test_page.py
     python3 tools/build/test_build_core.py
     python3 tools/build/test_files_read.py
     python3 tools/build/test_javascript.py

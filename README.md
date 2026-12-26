@@ -14,6 +14,10 @@ One emulator here is no libretro core: PCSX2, for the PlayStation 2, which
 another project (TabStationToo) brought to the browser. Its own CMake files
 link it, with no host, and the app that runs it calls its functions.
 
+[`CORES.md`](CORES.md) says, for each core, what it runs, the project it
+comes from and its licence, how many changes of ours it carries, and what its
+build passed.
+
 ## Layout
 
 - `cores/<id>/manifest.yaml` says what to build: the original repository and
@@ -64,6 +68,8 @@ link it, with no host, and the app that runs it calls its functions.
   what each original did since the commit we build, which of it reaches us,
   and an update tried beside the build in use before anything is taken. Its
   `README.md` is the guide.
+- `tools/page/` makes `CORES.md` from the manifests, from what the builds and
+  the tests wrote down, and from the browsers the app proved each build in.
 - `tools/lab/` is for trying a built core by hand: a local page to play on
   and a match of two players through a netplay engine (these two run only
   inside the RetroLab application, whose code is not public), a tool that
