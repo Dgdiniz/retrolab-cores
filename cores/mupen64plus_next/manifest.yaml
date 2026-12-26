@@ -1,5 +1,5 @@
 # Nintendo 64 (Mupen64Plus-Next). Built from our mirror of the original
-# project: the original's newest commit, of 24 Nov 2026, with eighteen changes
+# project: the original's newest commit, of 24 Nov 2026, with nineteen changes
 # on top, on the mirror's retrolab branch. The browser build compiles and links
 # with OpenGL ES 3; a frame is one plain call, with no coroutine; the console's
 # memory is kept compact, its main memory is read and written by name and a
@@ -7,9 +7,10 @@
 # taken and loaded from the moment the game is loaded, and one that could not
 # be loaded says so; blending and depth follow the desktop's defaults, and a
 # textured rectangle gets the level of detail it asks for; the frontend is
-# given the console's memories at their own lengths; and a build may leave the
-# xBRZ texture filter out. The package this build takes the place of was made
-# from the EmulatorJS fork at c35e55e.
+# given the console's memories at their own lengths, and what it writes there
+# over code the game has already run is executed; and a build may leave the xBRZ
+# texture filter out. The package this build takes the place of was made from
+# the EmulatorJS fork at c35e55e.
 #
 # It draws with the graphics card, by GLideN64 alone. For this platform the
 # project itself leaves out Angrylion and the paraLLEl renderer, which needs
@@ -34,8 +35,8 @@ origin:
 mirror:
   repository: Dgdiniz/mupen64plus-libretro-nx
   branch: retrolab
-  commit: 783c09cc55f73ac3ecdcd0f075d01ef9fc44d2cd
-  changes: 18                   # our commits on top of the original's
+  commit: c7c5e1abe68233a0e67590532a31c4715b87f900
+  changes: 19                   # our commits on top of the original's
 
 build:
   kind: hosted

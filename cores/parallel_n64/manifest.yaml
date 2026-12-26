@@ -1,12 +1,13 @@
 # Nintendo 64 (ParaLLEl N64). Built from our mirror of the original project:
-# the original's commit of 23 Dec 2026 with nine changes on top, on the
+# the original's commit of 23 Dec 2026 with ten changes on top, on the
 # mirror's retrolab branch: the browser build compiles and links with
 # GLideN64; a build with no recompiler leaves out what only the recompiler
 # uses; the console's main memory is read and written by name, and a whole
 # word's ninth bits are set at once; the console's address space is not
 # reserved whole; a build may leave Glide64 and Angrylion out, and the xBRZ
 # texture filter; the program of a textured rectangle with a level of detail
-# links; and Resident Evil 2 shows no memory it never drew under its picture.
+# links; Resident Evil 2 shows no memory it never drew under its picture; and
+# what a memory editor writes over code the game has already run is executed.
 # The package this build takes the place of was made from the EmulatorJS fork
 # at 56f4daf.
 #
@@ -36,8 +37,8 @@ origin:
 mirror:
   repository: Dgdiniz/parallel-n64
   branch: retrolab
-  commit: fc613f04efd76a7e74cef2282e4033d0cac4efa1
-  changes: 9                    # our commits on top of the original's
+  commit: d2f96e838bc278a1dcdf9dc955564b734976e3b4
+  changes: 10                   # our commits on top of the original's
 
 build:
   kind: hosted
