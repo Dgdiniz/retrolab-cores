@@ -1,5 +1,5 @@
 # PlayStation Portable (PPSSPP). Built from our mirror of the original
-# project: its version 2.0.2, of 22 Dec 2026, with eleven changes on top, on the
+# project: its version 2.0.2, of 22 Dec 2026, with twelve changes on top, on the
 # mirror's retrolab branch. Three let it run in a browser: it compiles with
 # Emscripten, does in place what it does elsewhere on threads of its own, and
 # draws with OpenGL ES 3.0, which is what WebGL 2 takes. Three make it fast
@@ -9,8 +9,9 @@
 # at once; and a draw's vertices, decoded one step at a time. The others leave
 # the console's firmware on the disc, give the console the same identity at
 # every visit, end a game that can go no further, with why, change the disc of
-# a game of several, and run what a memory editor writes over code the game has
-# already run. Five of the commits hold code from PlayAgain's PPSSPP for the
+# a game of several, run what a memory editor writes over code the game has
+# already run, and name the video memory and the scratchpad beside the main
+# memory. Five of the commits hold code from PlayAgain's PPSSPP for the
 # browser (https://playagain.app/cores/ppsspp/README.md, GPL-3.0-or-later), and
 # say so.
 #
@@ -53,8 +54,8 @@ origin:
 mirror:
   repository: Dgdiniz/ppsspp
   branch: retrolab
-  commit: cc0c1707798ff3f627aee9b1987cc56fa9070a07
-  changes: 11
+  commit: d5cc41b022274f329de67dbfac134d4b599773c6
+  changes: 12
 
 build:
   kind: hosted

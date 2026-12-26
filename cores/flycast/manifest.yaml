@@ -1,5 +1,5 @@
 # Sega Dreamcast (Flycast). Built from our mirror of the original project: the
-# original's commit of 22 Dec 2026 with nineteen changes on top, on the
+# original's commit of 22 Dec 2026 with twenty changes on top, on the
 # mirror's retrolab branch. The first lets it run in a browser: it compiles
 # with Emscripten as one archive, draws with OpenGL ES 3.0, which is what
 # WebGL 2 takes, does without threads and sockets, and protects the console's
@@ -18,11 +18,12 @@
 # frontend says otherwise, and the memory cards in them from the first frame. A
 # reset starts the disc that is in the drive, and the drive's lid stays open
 # long enough for a game to see that a disc was changed. A state loaded before
-# the first frame, or refused, leaves the machine whole. What a frontend writes
-# over the game's code takes effect. The recompiler makes few modules, since
-# each costs the browser time, and a megabyte of memory in older versions of
-# Chromium, and it writes no tail calls on an iPhone, which was seen to close
-# a page for them. Four mend what could stop the core or write outside the
+# the first frame, or refused, leaves the machine whole. The core names the
+# video and the sound memory beside the main one, and what a frontend writes
+# over the game's code or over a texture takes effect. The recompiler makes few
+# modules, since each costs the browser time, and a megabyte of memory in older
+# versions of Chromium, and it writes no tail calls on an iPhone, which was seen
+# to close a page for them. Four mend what could stop the core or write outside the
 # console's memory: a division of two constants, a copy across the end of a
 # memory, a block thrown away while it runs, and a second start with no boot
 # ROM. And a disc's directory is read without a header that came under
@@ -63,8 +64,8 @@ origin:
 mirror:
   repository: Dgdiniz/flycast
   branch: retrolab
-  commit: 18c61e3245745561c939e0bde9c0fde2a5fdcdfb
-  changes: 19                   # our commits on top of the original's
+  commit: e259ae74ee526839c3aabe7345f27663f267dcf5
+  changes: 20                   # our commits on top of the original's
 
 build:
   kind: hosted
