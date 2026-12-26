@@ -166,6 +166,7 @@ read, so `cores:adopt` has no `--states` for it:
 
     python3 tools/update/test_update.py
     node --test tools/update/side_by_side.test.mjs
+    python3 tools/build/test_build_core.py
     python3 tools/build/test_files_read.py
     python3 tools/build/test_javascript.py
     python3 tools/build/test_standalone.py

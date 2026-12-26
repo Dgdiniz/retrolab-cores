@@ -34,6 +34,7 @@ build:
 # under MIT.
 license:
   spdx: GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND LicenseRef-SoftFloat-2
+  files: [COPYING]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

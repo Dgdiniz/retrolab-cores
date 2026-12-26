@@ -218,6 +218,7 @@ javascript:
 
 license:
   spdx: GPL-3.0-or-later
+  files: [COPYING.GPLv3]
 
 # What the weekly update compares two builds of it with, a file beside this one.
 compare: compare.mjs

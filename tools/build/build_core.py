@@ -9,8 +9,8 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
      mirror's: the original's commit with our changes as commits on top, as
      many as the manifest says, which GitHub confirms when it holds both,
      and git otherwise; without one, it is the original's;
-  2. unpack them and apply the manifest's patches, in order (a change not
-     yet on a mirror);
+  2. unpack them, find the core's licence among them (license: files:) and
+     apply the manifest's patches, in order (a change not yet on a mirror);
   3. compile the core as a library with what the project ships: its
      makefile, gathering the objects where the makefile would link, or its
      CMake files, building the library target the manifest names;
@@ -22,9 +22,9 @@ Reads cores/<id>/manifest.yaml and does, in a fresh directory each time:
      it (javascript:);
   6. run the checks, with the game the manifest names when it names one
      that is free to run (a file, or a script of ours that writes one);
-  7. write the artifact: the module, a report, the list of the source's files
-     the compiler read, the patches applied and the source archives it was
-     built from.
+  7. write the artifact: the module, the core's licence, a report, the list
+     of the source's files the compiler read, the patches applied and the
+     source archives it was built from.
 
 A manifest names the original (origin: repository and commit) and, when the
 core has one, its mirror (mirror: repository, branch, commit, and the number
@@ -279,6 +279,22 @@ def unpack(archive, into):
                 if not link.startswith(root + os.sep):
                     continue
             bundle.extract(member, root)
+
+
+def licence_files(licence, tree):
+    """The core's licence, as its source holds it: the files the manifest
+    names. Most licences let a module be passed on only with their own words
+    beside it, so a build stops when the manifest names none, and when one it
+    names is not in the source or says nothing."""
+    root = os.path.realpath(tree)
+    paths = (licence or {}).get('files') or []
+    if not paths:
+        raise SystemExit("the manifest does not say which files of the source are the core's licence (license: files:)")
+    for path in paths:
+        source = os.path.realpath(os.path.join(root, path))
+        if not source.startswith(root + os.sep) or not os.path.isfile(source) or os.path.getsize(source) == 0:
+            raise SystemExit("the source holds no %s, which the manifest says is the core's licence" % path)
+    return paths
 
 
 def system_file_arguments(entries, tree):
@@ -577,6 +593,7 @@ def main():
     unpack(archive, tree)
     for path, sub_archive in submodule_archives:
         unpack(sub_archive, os.path.join(tree, path))
+    licences = licence_files(manifest.get('license'), tree)
     applied = []
     for patch in patches:
         patch_path = os.path.join(REPO, patch)
@@ -782,8 +799,11 @@ def main():
             'core': arguments.core, 'build': build_id,
             'source': 'https://github.com/%s' % built_from['repository'], 'commit': commit,
             'original': 'https://github.com/%s' % origin['repository'], 'original_commit': origin['commit'],
-            'compiler': compiler, 'license': (manifest.get('license') or {}).get('spdx'),
+            'compiler': compiler, 'license': manifest['license'].get('spdx'),
         }, build['package'], source_time, run)
+    for path in licences:
+        os.makedirs(os.path.join(out, 'licence', os.path.dirname(path)), exist_ok=True)
+        shutil.copyfile(os.path.join(tree, path), os.path.join(out, 'licence', path))
     os.makedirs(os.path.join(out, 'source'))
     for source in sources + library_archives + ports_sources(build.get('ports') or [], terminal):
         shutil.copy2(source, os.path.join(out, 'source', os.path.basename(source)))
@@ -820,7 +840,8 @@ def main():
             'tools': build['tools']} if alone else {}),
         'imports': imports,
         'javascript': pieces,
-        'license': manifest.get('license'),
+        'license': dict(manifest['license'], files=[
+            {'file': path, 'sha256': sha256_of(os.path.join(out, 'licence', path))} for path in licences]),
         'files_compiled': len(compiled),
         'compile_options': options,
         **({'trial': {'lock_differences': lock.differences,

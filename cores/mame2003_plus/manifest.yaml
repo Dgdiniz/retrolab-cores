@@ -35,6 +35,7 @@ build:
 # mame_sha1.c; MIT for libretro-common and the Musashi 68000; Zlib for zlib.
 license:
   spdx: LicenseRef-MAME-0.78-non-commercial AND BSD-3-Clause AND LGPL-2.1-or-later AND MIT AND Zlib
+  files: [LICENSE.md]
 
 # No game free to run is at hand yet (MAME's freely distributed sets, such as
 # gridlee or robby, would serve): the build is checked, and the core is

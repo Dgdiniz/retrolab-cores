@@ -38,6 +38,7 @@ build:
 
 license:
   spdx: MPL-2.0 AND BSD-3-Clause
+  files: [LICENSE]
 
 # A game free to run: our own test program, written by a script in the
 # host's repository.

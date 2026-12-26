@@ -23,6 +23,7 @@ build:
 
 license:
   spdx: LicenseRef-Genesis-Plus-GX-non-commercial
+  files: [LICENSE.txt]
 
 # In this core the picture is part of the machine (the sprite collision bit
 # is set by the renderer): frames that are run again must be drawn too.

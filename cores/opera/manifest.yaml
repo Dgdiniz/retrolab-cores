@@ -33,6 +33,7 @@ build:
 # the GNU GPL version 2; libretro-common is under MIT.
 license:
   spdx: LicenseRef-FreeDO-LGPL-non-commercial AND GPL-2.0-only AND MIT
+  files: [LICENSE]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

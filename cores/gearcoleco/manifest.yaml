@@ -45,6 +45,7 @@ build:
 # public domain.
 license:
   spdx: GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND Unlicense
+  files: [LICENSE]
 
 # The core runs no cartridge without the console's BIOS, which is not ours to
 # put in a repository: the factory checks the build, and the core is tested

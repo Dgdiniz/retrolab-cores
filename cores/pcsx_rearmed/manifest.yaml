@@ -26,6 +26,7 @@ build:
 
 license:
   spdx: GPL-2.0-or-later
+  files: [COPYING]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

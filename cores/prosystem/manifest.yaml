@@ -23,6 +23,7 @@ build:
 
 license:
   spdx: GPL-2.0-or-later AND Zlib
+  files: [License.txt]
 
 test:
   generator: tests/roms/make_a78_testrom.py

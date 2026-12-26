@@ -58,6 +58,7 @@ build:
 
 license:
   spdx: LicenseRef-PicoDrive-non-commercial
+  files: [COPYING]
 
 # A game free to run: our own test program, written by a script in the
 # host's repository.

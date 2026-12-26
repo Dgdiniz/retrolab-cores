@@ -132,6 +132,7 @@ javascript:
 # texture upscaler, is under version 3 of the GPL, and is left out.
 license:
   spdx: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSL-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND Zlib
+  files: [LICENSE]
 
 # Node has no graphics card, so the build alone is checked here. The core is
 # tested by hand in a browser: with local games, and with the free programs of

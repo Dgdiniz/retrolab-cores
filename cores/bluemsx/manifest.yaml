@@ -61,6 +61,7 @@ build:
 # Beyaert, the openMSX team) and state no licence.
 license:
   spdx: GPL-2.0-or-later AND Zlib AND MIT AND BSD-2-Clause AND LicenseRef-V9938-MSX-emulators-only
+  files: [license.txt]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

@@ -33,6 +33,7 @@ build:
 # terms of the time.
 license:
   spdx: LGPL-3.0-only AND MIT AND LicenseRef-Z80-Buchmueller-non-commercial AND LicenseRef-MAME-non-commercial
+  files: [LICENSE.md]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

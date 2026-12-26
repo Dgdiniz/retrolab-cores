@@ -36,6 +36,7 @@ build:
 
 license:
   spdx: LicenseRef-Snes9x-non-commercial
+  files: [LICENSE]
 
 # A frame the core does not draw leaves set a flag that only drawing clears
 # (the renderer's note to work the clip windows out again), and a state holds

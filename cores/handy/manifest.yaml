@@ -29,6 +29,7 @@ build:
 # code state no license.
 license:
   spdx: GPL-2.0-or-later AND LGPL-2.1-or-later AND Zlib
+  files: [lynx/license.txt]
 
 # A BS93 program, which Handy loads straight into memory: it needs neither
 # the boot ROM nor the key a cartridge's loader is encrypted with.

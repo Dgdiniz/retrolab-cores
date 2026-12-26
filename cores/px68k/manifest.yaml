@@ -40,6 +40,7 @@ build:
 # licence.
 license:
   spdx: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND MIT AND LicenseRef-WinX68k-non-commercial AND LicenseRef-fmgen-non-commercial AND LicenseRef-SoftFloat-2
+  files: [COPYING, doc/kero_src.txt, fmgen/readme.txt]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

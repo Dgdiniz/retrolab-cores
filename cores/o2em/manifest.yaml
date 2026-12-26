@@ -23,6 +23,7 @@ build:
 
 license:
   spdx: Artistic-2.0
+  files: [COPYING]
 
 # The core runs no cartridge without the console's own program (o2rom.bin),
 # which is not ours to put in a repository: the factory checks the build, and

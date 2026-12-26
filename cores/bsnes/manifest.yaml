@@ -51,6 +51,7 @@ javascript:
 # bsnes is under the GPL 3 or later; libco and nall under ISC.
 license:
   spdx: GPL-3.0-or-later AND ISC
+  files: [LICENSE.txt, libco/LICENSE]
 
 # No check of the factory's can pass here, by the core's own design: saving
 # a state runs the machine on to a point where it can be saved (the core

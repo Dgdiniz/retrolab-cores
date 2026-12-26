@@ -24,6 +24,7 @@ build:
 
 license:
   spdx: BSD-3-Clause AND MIT
+  files: [LICENSE]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

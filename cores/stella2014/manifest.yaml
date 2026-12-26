@@ -28,6 +28,7 @@ build:
 
 license:
   spdx: GPL-2.0-only
+  files: [stella/license.txt]
 
 test:
   generator: tests/roms/make_a26_testrom.py

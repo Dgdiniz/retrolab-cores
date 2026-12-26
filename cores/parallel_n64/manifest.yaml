@@ -68,6 +68,7 @@ build:
 # under the ISC licence.
 license:
   spdx: GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-3.0-only AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND ISC AND MIT AND Zlib
+  files: [mupen64plus-core/LICENSES, mupen64plus-rsp-hle/LICENSES, mupen64plus-rsp-cxd4/COPYING]
 
 # No game free to run is at hand, and Node has no graphics card: the build is
 # checked, and the core is tested by hand with local games in a browser.

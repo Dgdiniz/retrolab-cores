@@ -28,6 +28,7 @@ build:
 
 license:
   spdx: GPL-2.0-only
+  files: [COPYING]
 
 # A game free to run: our own test program, written by a script in the
 # host's repository.

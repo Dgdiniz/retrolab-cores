@@ -31,6 +31,7 @@ build:
 # under MIT.
 license:
   spdx: GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND MIT
+  files: [docs/license]
 
 test:
   generator: tests/roms/make_sms_testrom.py

@@ -39,6 +39,7 @@ build:
 # libretro-common under MIT.
 license:
   spdx: GPL-2.0-or-later AND MIT
+  files: [yabause/COPYING]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).

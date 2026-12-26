@@ -31,8 +31,9 @@ link it, with no host, and the app that runs it calls its functions.
   and is free to ship with (`system_files`, put in the module there), the
   JavaScript the core brings of its own, each piece by its hash and with what
   it is for (`javascript`: it would run with the page's powers, so a build
-  that brings one nobody read stops and shows it), the licence, and a game
-  free to run when there is one. For an emulator that is
+  that brings one nobody read stops and shows it), the licence and the files
+  of the source that hold it (`license`: a build that does not find them
+  stops), and a game free to run when there is one. For an emulator that is
   no libretro core (`kind: standalone`) it also names the tools it is built
   with (`tools`, brought by the first build), the libraries its own script
   builds and the archives that script would download (`libraries`), the files
@@ -84,8 +85,8 @@ packed with 7-Zip (`7z`), which has to be installed.
 
 The artifact goes to `~/cores/work/out/<id>/<build id>/` unless `--work`
 says otherwise: the module (`.mjs` and `.wasm`, or the files the manifest
-names and the archive of them), `report.json`,
-`compiled.json` (the source's files the compiler read), and
+names and the archive of them), `licence/` with the core's licence,
+`report.json`, `compiled.json` (the source's files the compiler read), and
 `source/` with the source archives and the patches applied. The build id is
 the commit, the number of patches, and a summary of everything that went
 in: the commit, the patches, the host, the libretro header, the toolchain

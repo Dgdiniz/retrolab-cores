@@ -57,6 +57,7 @@ build:
 # three-clause one.
 license:
   spdx: GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-3.0-only AND BSD-2-Clause AND BSD-3-Clause AND Libpng AND MIT AND Zlib
+  files: [LICENSE]
 
 # No game free to run is at hand, and Node has no graphics card: the build is
 # checked, and the core is tested by hand with local games in a browser.

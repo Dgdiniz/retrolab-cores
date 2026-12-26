@@ -44,6 +44,7 @@ build:
 # built into the module, are under the FSF's all-permissive licence.
 license:
   spdx: GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND Zlib AND FSFAP
+  files: [atari800/COPYING]
 
 # No game free to run is in the host's repository: the build is checked,
 # and the core is tested by hand with test programs of ours, an 800XL

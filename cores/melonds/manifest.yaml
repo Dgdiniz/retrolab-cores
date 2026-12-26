@@ -40,6 +40,7 @@ build:
 # the Unlicense; the SHA-1 code is in the public domain.
 license:
   spdx: GPL-3.0-or-later AND MIT AND BSD-2-Clause AND LicenseRef-FatFs AND Unlicense
+  files: [LICENSE]
 
 # No game free to run is at hand: the build is checked, and the core is
 # tested by hand with local games (tools/lab).
