@@ -1,14 +1,15 @@
 # Nintendo 64 (Mupen64Plus-Next). Built from our mirror of the original
-# project: the original's newest commit, of 24 Nov 2026, with seventeen changes
+# project: the original's newest commit, of 24 Nov 2026, with eighteen changes
 # on top, on the mirror's retrolab branch. The browser build compiles and links
 # with OpenGL ES 3; a frame is one plain call, with no coroutine; the console's
 # memory is kept compact, its main memory is read and written by name and a
 # decoded instruction leaves out what only a recompiler uses; a state can be
 # taken and loaded from the moment the game is loaded, and one that could not
 # be loaded says so; blending and depth follow the desktop's defaults, and a
-# textured rectangle gets the level of detail it asks for; and the frontend is
-# given the console's memories at their own lengths. The package this build
-# takes the place of was made from the EmulatorJS fork at c35e55e.
+# textured rectangle gets the level of detail it asks for; the frontend is
+# given the console's memories at their own lengths; and a build may leave the
+# xBRZ texture filter out. The package this build takes the place of was made
+# from the EmulatorJS fork at c35e55e.
 #
 # It draws with the graphics card, by GLideN64 alone. For this platform the
 # project itself leaves out Angrylion and the paraLLEl renderer, which needs
@@ -33,13 +34,14 @@ origin:
 mirror:
   repository: Dgdiniz/mupen64plus-libretro-nx
   branch: retrolab
-  commit: d02e8a161199b93c57cf47272a144ae2004aaa0d
-  changes: 17                   # our commits on top of the original's
+  commit: 783c09cc55f73ac3ecdcd0f075d01ef9fc44d2cd
+  changes: 18                   # our commits on top of the original's
 
 build:
   kind: hosted
-  # The makefile archives the library itself for this platform.
-  arguments: [platform=emscripten]
+  # The makefile archives the library itself for this platform. A texture filter
+  # under another licence (below), which the app never offers, is left out.
+  arguments: [platform=emscripten, HAVE_XBRZ=0]
   library: libmupen64plus_next_libretro.a
   compile: [-flto]
   gpu: true
@@ -49,14 +51,14 @@ build:
 # GLideN64's own licence file names the GNU GPL version 2, and says that it
 # holds fragments of gles2n64, which is under the LGPL version 3.
 # mupen64plus-core, the RSP's high-level emulation, the libretro front and
-# GLideN64's texture library are under the GPL version 2 or later, and one of
-# that library's filters (xBRZ) under version 3. libretro-common is under MIT;
-# zlib, minizip and the MD5 code under the zlib licence, libpng 1.6.34 under
-# its own; xxHash, the queue GLideN64 carries and the CIC-6105's algorithm
-# under the two-clause BSD licence, and the FXAA shader under MIT and the
-# three-clause one.
+# GLideN64's texture library are under the GPL version 2 or later; one of that
+# library's filters (xBRZ) is under version 3, which version 2 alone does not
+# go with, and is left out. libretro-common is under MIT; zlib, minizip and the
+# MD5 code under the zlib licence, libpng 1.6.34 under its own; xxHash, the
+# queue GLideN64 carries and the CIC-6105's algorithm under the two-clause BSD
+# licence, and the FXAA shader under MIT and the three-clause one.
 license:
-  spdx: GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-3.0-only AND BSD-2-Clause AND BSD-3-Clause AND Libpng AND MIT AND Zlib
+  spdx: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-3.0-only AND BSD-2-Clause AND BSD-3-Clause AND Libpng AND MIT AND Zlib
   files: [LICENSE]
 
 # No game free to run is at hand, and Node has no graphics card: the build is
