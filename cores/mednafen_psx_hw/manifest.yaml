@@ -1,5 +1,5 @@
 # PlayStation (Beetle PSX). Built from our mirror of the original project:
-# the original's commit of 22 Dec 2026 with six changes on top, on the
+# the original's commit of 22 Dec 2026 with seven changes on top, on the
 # mirror's retrolab branch. Four files of libretro-common, its threads and
 # queues, are built on every platform: the core calls them on every platform,
 # and built them only where it runs a thread, so no module could be linked for
@@ -9,10 +9,12 @@
 # (565 MB of it for Crash Bandicoot, and 55 now). Two are the DualShock's: its
 # left stick presses the D-pad while its sticks are off, as they are when the
 # console starts, and a game is not told of the buttons that stand for the
-# pad's ANALOG, which the console never hears of. The package this build takes
-# the place of was built from the EmulatorJS fork at 7db02fe, on the original's
-# commit of 18 Apr 2025 (4e0cb4d), 1,730 commits earlier; the core has been
-# turned from C++ to C since.
+# pad's ANALOG, which the console never hears of. And a disc changed between
+# two frames is seen as a lid opened and closed: the console said that its lid
+# was open once and no more, and Parasite Eve II went on asking for the other
+# disc. The package this build takes the place of was built from the EmulatorJS
+# fork at 7db02fe, on the original's commit of 18 Apr 2025 (4e0cb4d), 1,730
+# commits earlier; the core has been turned from C++ to C since.
 #
 # It draws two ways, and its options say which. By the processor, at the
 # console's own resolution, the picture is the most faithful and asks nothing
@@ -45,8 +47,8 @@ origin:
 mirror:
   repository: Dgdiniz/beetle-psx-libretro
   branch: retrolab
-  commit: dfefebe01be66e0fe220252351fb73fb12d67c12
-  changes: 6                    # our commits on top of the original's
+  commit: ed9c5612e2cdadb03d1176241f6973373dc5725b
+  changes: 7                    # our commits on top of the original's
 
 build:
   kind: hosted
