@@ -1,16 +1,17 @@
 # Sharp X68000 (PX68k). Built from our mirror of libretro's copy of the core,
 # the living one (hissorii's original stopped in 2014): its newest commit with
-# our four changes on top, on the mirror's retrolab branch. A load of a state
+# our five changes on top, on the mirror's retrolab branch. A load of a state
 # keeps the FM feedback the state brings back, which the core cleared, so the
 # sound after a load is the sound that followed the save, and answers an
 # interrupt the state brings back. What a game writes on its floppies and hard
 # disk goes to disks/ in the save folder, one file for each disk, and the
-# player's own files are never written. And a game that looks for a MIDI board
-# is told the address of the bus error, which Street Fighter II' and Final
-# Fight need to start. PX68k is Kenjo's WinX68k
-# (keropi) as NONAKA Kimihiro ported it (xkeropi), with cisc's fmgen for the
-# FM chip. It reads the X68000's two ROMs, iplrom.dat and cgrom.dat, from
-# keropi/ in the system folder, floppy images (.dim, .hdm, .d88, .xdf and
+# player's own files are never written; what the player sets on the machine
+# itself (SWITCH.X) goes there too, as disks/sram.dat, once something is set.
+# And a game that looks for a MIDI board is told the address of the bus error,
+# which Street Fighter II' and Final Fight need to start. PX68k is Kenjo's
+# WinX68k (keropi) as NONAKA Kimihiro ported it (xkeropi), with cisc's fmgen
+# for the FM chip. It reads the X68000's two ROMs, iplrom.dat and cgrom.dat,
+# from keropi/ in the system folder, floppy images (.dim, .hdm, .d88, .xdf and
 # others) and SASI hard disk images (.hdf), and keeps the machine's whole 12 MB
 # of memory in a state (15.5 MB).
 id: px68k
@@ -23,8 +24,8 @@ origin:
 mirror:
   repository: Dgdiniz/px68k-libretro
   branch: retrolab
-  commit: 887ba51f143dc54b844efc1b5c29550c1906b4b9
-  changes: 4                    # our commits on top of the original's
+  commit: db9748676cb4d8cde3cb518c4fd5212df5bc7544
+  changes: 5                    # our commits on top of the original's
 
 build:
   kind: hosted
