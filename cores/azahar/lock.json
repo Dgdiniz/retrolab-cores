@@ -1,7 +1,7 @@
 {
   "compile_options": {
     "-mno-nontrapping-fptoint -fvisibility=default -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -fPIC -ffile-prefix-map={tree}=azahar": 30,
-    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -DNDEBUG -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -fstack-protector-strong -ffile-prefix-map={tree}=azahar": 335,
+    "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -DNDEBUG -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -fstack-protector-strong -ffile-prefix-map={tree}=azahar": 339,
     "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -DNDEBUG -pthread -fwasm-exceptions -O3 -DNDEBUG -std=gnu++20 -fvisibility=default -fstack-protector-strong -fsized-deallocation -ffile-prefix-map={tree}=azahar": 29,
     "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -ffile-prefix-map={tree}=azahar": 33,
     "-mno-nontrapping-fptoint -mllvm -combiner-global-alias-analysis=false -mllvm -wasm-enable-sjlj -mllvm -disable-lsr -pthread -fwasm-exceptions -O3 -DNDEBUG -std=c++20 -fvisibility=default -ffile-prefix-map={tree}=azahar": 12,
@@ -377,9 +377,13 @@
     "_glTexParameteri",
     "_random_get",
     "_rl_gl_mapped_bytes",
+    "azahar_clear_entry",
+    "azahar_grow_table",
+    "azahar_has_tail_calls",
+    "azahar_instantiate",
     "wasmMemory"
   ],
-  "source": "811d8fe1ebb7ffc92bbcc550f10ab7db3a3e6a683ebbda4de68e0da0565096ca",
+  "source": "b219891a945d5ff28f0d56b5711e594b31ded464c3875151499b604cc6797dcf",
   "source:dist/compatibility_list": "f66ed1f0e2e2a682167833e699b208f9a8c83286d2342227f26966325533ada7",
   "source:externals/boost": "3ca225763dab74774587798bb256d1e6562e700b4096e3a838873b4af5a2327c",
   "source:externals/cryptopp": "94abb4afd08a59228634974a00ac7f5e011c728c20f6d7a4c9201acd26fb05a4",

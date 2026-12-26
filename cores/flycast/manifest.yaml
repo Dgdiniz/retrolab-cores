@@ -1,5 +1,5 @@
 # Sega Dreamcast (Flycast). Built from our mirror of the original project: the
-# original's commit of 22 Dec 2026 with eighteen changes on top, on the
+# original's commit of 22 Dec 2026 with nineteen changes on top, on the
 # mirror's retrolab branch. The first lets it run in a browser: it compiles
 # with Emscripten as one archive, draws with OpenGL ES 3.0, which is what
 # WebGL 2 takes, does without threads and sockets, and protects the console's
@@ -21,12 +21,14 @@
 # the first frame, or refused, leaves the machine whole. What a frontend writes
 # over the game's code takes effect. The recompiler makes few modules, since
 # each costs the browser time, and a megabyte of memory in older versions of
-# Chromium. Four mend what could stop the core or write outside the console's
-# memory: a division of two constants, a copy across the end of a memory, a
-# block thrown away while it runs, and a second start with no boot ROM. And a
-# disc's directory is read without a header that came under version 3 of the
-# GPL, which Nick Somers's part, under version 2, could not be built with. The
-# package this build takes the place of was made from Nick Somers's port.
+# Chromium, and it writes no tail calls on an iPhone, which was seen to close
+# a page for them. Four mend what could stop the core or write outside the
+# console's memory: a division of two constants, a copy across the end of a
+# memory, a block thrown away while it runs, and a second start with no boot
+# ROM. And a disc's directory is read without a header that came under
+# version 3 of the GPL, which Nick Somers's part, under version 2, could not
+# be built with. The package this build takes the place of was made from Nick
+# Somers's port.
 #
 # It draws with the graphics card, by the project's OpenGL renderer: the
 # picture is the console's 640x480, or larger when the option asks. The module
@@ -61,8 +63,8 @@ origin:
 mirror:
   repository: Dgdiniz/flycast
   branch: retrolab
-  commit: 4e639381b94396c439894b610506a5488e10ebca
-  changes: 18                   # our commits on top of the original's
+  commit: 18c61e3245745561c939e0bde9c0fde2a5fdcdfb
+  changes: 19                   # our commits on top of the original's
 
 build:
   kind: hosted
@@ -116,10 +118,13 @@ javascript:
     for: Puts one of the table's functions in another of its places too.
   - kind: function
     name: flycast_hasTailCalls
-    sha256: 439d54e02e68b2db7026aab3da8dd2debc7fc07ef1eab262c2f30af5a6ed51bf
+    sha256: '6ab78a01dae666716d6d6eb8c4847e1935339e486328328bf6179bb327ae2ab6'
     for: >-
       Asks the browser whether it takes modules with tail calls, by having it
-      check one of 26 bytes, which is never run.
+      check one of 26 bytes, which is never run. On an iPhone or an iPad, told
+      by the browser's name and by whether the screen takes more than one
+      finger, the answer is no: a page there was seen to be closed as a game
+      opened with such code. The answer stays in the core.
 
 # Flycast's files are under the GNU GPL version 2 or later, and Nick Somers's
 # port under version 2, so the build is distributed under version 2. picoTCP

@@ -1,18 +1,21 @@
 # Nintendo 3DS (Azahar). Built from our mirror of the original project: the
-# original's commit of 21 Dec 2026 with 24 changes on top, on the mirror's
-# retrolab branch. Eighteen of them let it run in a browser: it compiles with
+# original's commit of 21 Dec 2026 with 29 changes on top, on the mirror's
+# retrolab branch. Twenty of them let it run in a browser: it compiles with
 # a 32-bit clang, for browser workers and with no encryption library, as one
 # archive; it draws with OpenGL ES 3.0, which is what WebGL 2 takes, with the
-# console's vertex programs run by the card; and it never waits for the
-# browser to compile a program: until one is ready, what it would draw is
-# drawn in two steps or left out for a few frames, and one that is ready is
-# kept when a state is loaded. The others tell the frontend the console's own
-# frame rate, end a game that can go no further, give the console the same
-# identity at every visit, read a game whose header alone says that it is
-# encrypted, set the console's language before the game asks for it, and save
-# a state without holding it whole in memory. Eight of the commits hold code
-# from GAEMBOY's patch for Azahar (DomenicoGonnelli/gaemboy-3ds-web,
-# GPL-3.0-or-later), and say so.
+# console's vertex programs run by the card; it never waits for the browser to
+# compile a program: until one is ready, what it would draw is drawn in two
+# steps or left out for a few frames, and one that is ready is kept when a
+# state is loaded; the code a game runs most is turned into WebAssembly as it
+# runs; and it opens the states of its other builds. The others tell the
+# frontend the console's own frame rate, end a game that can go no further,
+# give the console the same identity at every visit, read a game whose header
+# alone says that it is encrypted, set the console's language before the game
+# asks for it, save a state without holding it whole in memory, and mend the
+# interpreter: two faults that x86 and WebAssembly show and ARM does not, or
+# that came and went with what it had run before, and too little room for the
+# code of a large game. Eight of the commits hold code from GAEMBOY's patch
+# for Azahar (DomenicoGonnelli/gaemboy-3ds-web, GPL-3.0-or-later), and say so.
 # The package this build takes the place of was made from the EmulatorJS fork
 # at 62cfcfb.
 #
@@ -21,10 +24,14 @@
 # with them what OpenGL ES 3.0 has no way to do: the program that corrects the
 # lighting of some triangles, and shadow maps, whose surfaces are drawn lit.
 #
-# There is no recompiler for the browser: the console's processors run on
-# fastinterp, the interpreter the project gained in Sep 2026, which is what
-# makes the core fast enough. The module runs threads, so its page has to be
-# cross-origin isolated.
+# The console's processors run on fastinterp, the interpreter the project
+# gained in Sep 2026, and on a recompiler of ours beside it
+# (src/core/arm/fastinterp/wasm): the code that has run 300 times is written
+# as a WebAssembly module, which the browser compiles as the game goes on.
+# Both give the same machine after every frame. The heaviest scene measured,
+# the first battle of Xenoblade Chronicles 3D, needs it to hold the console's
+# speed; citra_use_cpu_jit turns it off. The module runs threads, so its page
+# has to be cross-origin isolated.
 #
 # No file is asked of the player. The console's fonts and its other shared
 # files are the free ones the project carries, and the console's own keys,
@@ -33,10 +40,11 @@
 # figures read by the pad and local wireless play among it.
 #
 # What a game saves is a folder of files under Azahar/sdmc in the save folder,
-# as on the console's memory card. A state takes 16 to 20 MB, and the core
-# opens it only when it was made by a build of the same commit, which the
-# files written into the source name (tree_files): with none, it would refuse
-# its own.
+# as on the console's memory card. A state takes 16 to 20 MB, and names the
+# commit of the build that made it, which the files written into the source
+# give (tree_files). The core opens one of another commit too, and does not
+# tell whether its form is the same: the frontend hands it only the states of
+# builds whose states were seen to open.
 id: azahar
 systems: [3ds]
 
@@ -67,8 +75,8 @@ origin:
 mirror:
   repository: Dgdiniz/azahar
   branch: retrolab
-  commit: 78f82b6e475127f4cc330e382a610105789e3bbb
-  changes: 24                   # our commits on top of the original's
+  commit: 77a50bb34851348a7ea3165c84f9f8ec81b7f64e
+  changes: 29                   # our commits on top of the original's
 
 build:
   kind: hosted
@@ -104,12 +112,44 @@ build:
     # address, import.meta.url has no folder to find it in.
     - -sUSE_ES6_IMPORT_META=0
     - -sENVIRONMENT=web,worker
+    # The recompiler's functions go into the module's own table.
+    - -sALLOW_TABLE_GROWTH
     # The memory a game starts with: Super Mario 3D Land takes 574 MB as it
     # loads, and the module holds 681 MB after a state is saved.
     - -sINITIAL_MEMORY=603979776
     - -sMAXIMUM_MEMORY=4294967296
     - -sSTACK_SIZE=8388608
     - -sDEFAULT_PTHREAD_STACK_SIZE=2097152
+
+# Our recompiler writes small WebAssembly modules as a game runs, and only
+# JavaScript can have the browser compile one.
+javascript:
+  - kind: function
+    name: azahar_instantiate
+    sha256: '50565e9d5fdbf35a6bb19ee2e26c9ee3fd2ca9cacabf354db86d89f97220a070'
+    for: >-
+      Compiles one of those modules from the bytes the recompiler wrote in the
+      core's memory, and starts it. All it is given is the core's own memory
+      and table of functions, so it reaches nothing the core does not. When
+      the browser refuses it, it says so in the log and the interpreter runs
+      that code.
+  - kind: function
+    name: azahar_grow_table
+    sha256: '71e14d159f1e2b31ab4eb72de3539955943f50e28bd412514c459b9f4e12eedd'
+    for: Makes room for more functions in the core's own table, and says where the room begins.
+  - kind: function
+    name: azahar_clear_entry
+    sha256: '6e5c400199bf79183e7984d88ab82a06632ed5ef576b25ad15181e5c423cb469'
+    for: Empties a place of the table, so that the browser may let go of the function that was there.
+  - kind: function
+    name: azahar_has_tail_calls
+    sha256: 'bba8dd873bbf54e9b3eaee431ee848757cd389c08763604fadfd6857265b269c'
+    for: >-
+      Asks the browser whether it takes modules with tail calls, by having it
+      check one of 26 bytes, which is never run. On an iPhone or an iPad, told
+      by the browser's name and by whether the screen takes more than one
+      finger, the answer is no: a page there was seen to be closed as a game
+      opened with such code. The answer stays in the core.
 
 # Azahar's files carry the GNU GPL version 2 or later notice and some the
 # version 3 or later one, as GAEMBOY's changes do, so the build is distributed
