@@ -1,14 +1,17 @@
-# Arcade (MAME 2003-Plus). Built from our mirror of the original project:
-# the original's newest commit, whose states hold the whole machine (the
-# timers, the CPU scheduling, the interrupts, the sound, the input ports),
-# with our changes on top, on the mirror's retrolab branch: a state is taken
-# before the first frame, and every memory bank's entry is kept in a state
-# (the original registers each bank as an instance of its own, and a module
-# keeps at most 25, so the banks past them were left out). The package's
-# commit leaves those out, so what
-# follows a loaded state does not repeat there; and a state's layout is
-# checked by a sum of its fields, which changed, so the package's states do
-# not open in this build.
+# Arcade (MAME 2003-Plus). Built from our mirror of the original project: a
+# commit whose states hold the whole machine (the timers, the CPU scheduling,
+# the interrupts, the sound, the input ports), with our changes on top, on the
+# mirror's retrolab branch. A state is taken before the first frame. Every
+# memory bank's entry is kept in a state (the original registers each bank as
+# an instance of its own, and a module keeps at most 25, so the banks past them
+# were left out). And a state opens whole in another build: the original saves
+# what a timer calls as a place in the module, which is good for one build
+# alone, and leaves the timers, the scheduling and the interrupts out of a
+# state from any other; ours saves the function's name. A state of ede23d7, the
+# build before the names, is read while the functions are where they were there.
+# The package's commit holds none of this, so what follows a loaded state does
+# not repeat there; and a state's layout is checked by a sum of its fields,
+# which changed, so the package's states do not open in this build.
 id: mame2003_plus
 systems: [arcade]
 
@@ -19,8 +22,8 @@ origin:
 mirror:
   repository: Dgdiniz/mame2003-plus-libretro
   branch: retrolab
-  commit: ede23d7300002ec06201511cf708bcd3c31079eb
-  changes: 2                    # our commits on top of the original's
+  commit: 0f7fc2eefa44683836d92a7d18e8922f3bf29427
+  changes: 3                    # our commits on top of the original's
 
 build:
   kind: hosted
