@@ -102,7 +102,9 @@ app then says so instead of handing it to the core. The command sends the
 package to the server the app takes its cores from, under a name that was
 never used there, reads it back, and points the app's catalog, its record of
 hashes and its licences page at it. The app's own tests and a commit there
-finish it.
+finish it. It refuses a build whose host cannot do what the app's catalog
+promises of the core, a keyboard or a stick: such a build runs, and what it
+lacks is missing in silence. Build it again with today's `libretrolab`.
 
 **6. Write down what it passes.** Once the app has the build, from the app's
 folder and then from this one:

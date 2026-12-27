@@ -94,6 +94,7 @@ An empty cell was not checked. A program free to run is a small one written for 
 | melonds | yes | yes | yes | yes | no | no |  | 1 game |
 | mgba | yes | yes | yes | yes | yes | yes |  | a program free to run and 2 games |
 | nestopia | yes | yes | yes | yes | yes | yes |  | a program free to run and 1 game |
+| o2em | yes | yes | yes | yes | yes | yes |  | 2 games |
 | opera | yes | yes | yes | yes | yes | yes |  | 1 game |
 | pcsx_rearmed | yes | yes | yes | yes | yes | yes |  | 1 game |
 | picodrive | yes | yes | yes | yes | yes | yes |  | a program free to run and 2 games |
@@ -110,7 +111,7 @@ An empty cell was not checked. A program free to run is a small one written for 
 No test here has run a game on these:
 
 - azahar, dosbox_pure, flycast, mupen64plus_next, parallel_n64 and ppsspp: the core draws with the graphics card, and the tests run without one.
-- mednafen_vb, neocd, o2em and px68k: the tests had no game they could open on them.
+- mednafen_vb, neocd and px68k: the tests had no game they could open on them.
 - pcsx2: it is no libretro core, and the tests run nothing else. Its build was checked: it gives the page every function the app calls and the linker turned no call in it into a trap.
 
 And no test here says, of any core:
