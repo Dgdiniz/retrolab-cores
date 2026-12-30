@@ -34,12 +34,12 @@ SYSTEMS = {
     '3do': '3DO', '3ds': 'Nintendo 3DS', 'amiga': 'Amiga', 'arcade': 'Arcade machines', 'atari2600': 'Atari 2600',
     'atari5200': 'Atari 5200', 'atari7800': 'Atari 7800', 'atari8bit': 'Atari 8-bit computers', 'colecovision': 'ColecoVision',
     'dos': 'DOS', 'dreamcast': 'Dreamcast', 'gamegear': 'Game Gear', 'gb': 'Game Boy', 'gba': 'Game Boy Advance',
-    'gbc': 'Game Boy Color', 'jaguar': 'Atari Jaguar', 'lynx': 'Atari Lynx', 'mastersystem': 'Master System',
-    'megadrive': 'Mega Drive', 'msx': 'MSX', 'n64': 'Nintendo 64', 'nds': 'Nintendo DS', 'neogeo': 'Neo Geo',
-    'neogeocd': 'Neo Geo CD', 'neogeopocket': 'Neo Geo Pocket', 'nes': 'NES', 'odyssey2': 'Odyssey 2', 'pce': 'PC Engine',
-    'pcecd': 'PC Engine CD', 'ps2': 'PlayStation 2', 'psp': 'PSP', 'psx': 'PlayStation', 'saturn': 'Saturn',
-    'sega32x': 'Sega 32X', 'segacd': 'Sega CD', 'snes': 'Super Nintendo', 'vb': 'Virtual Boy', 'wonderswan': 'WonderSwan',
-    'x68000': 'Sharp X68000',
+    'gbc': 'Game Boy Color', 'jaguar': 'Atari Jaguar', 'jaguarcd': 'Jaguar CD', 'lynx': 'Atari Lynx',
+    'mastersystem': 'Master System', 'megadrive': 'Mega Drive', 'msx': 'MSX', 'n64': 'Nintendo 64', 'nds': 'Nintendo DS',
+    'neogeo': 'Neo Geo', 'neogeocd': 'Neo Geo CD', 'neogeopocket': 'Neo Geo Pocket', 'nes': 'NES',
+    'odyssey2': 'Odyssey 2', 'pce': 'PC Engine', 'pcecd': 'PC Engine CD', 'ps2': 'PlayStation 2', 'psp': 'PSP',
+    'psx': 'PlayStation', 'saturn': 'Saturn', 'sega32x': 'Sega 32X', 'segacd': 'Sega CD', 'snes': 'Super Nintendo',
+    'vb': 'Virtual Boy', 'wonderswan': 'WonderSwan', 'x68000': 'Sharp X68000',
 }
 
 # What a seal can name, in the order a person is told them.

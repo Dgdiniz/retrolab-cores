@@ -1,12 +1,12 @@
-# Atari Jaguar. Built from our mirror of the original project: the original's
-# commit with our changes on top, on the mirror's retrolab branch: the save
-# keeps the EEPROM's words low byte first, the order the saves of the core's
-# earlier versions hold, and a game with no save finds the EEPROM blank. The
-# original embeds the
-# Jaguar's boot ROMs and boots a cartridge through a high-level BIOS of its
-# own, so no system file is needed.
+# Atari Jaguar and Jaguar CD. Built from our mirror of the original project:
+# the original's commit with our changes on top, on the mirror's retrolab
+# branch: the save keeps the EEPROM's words low byte first, the order the saves
+# of the core's earlier versions hold, and a game with no save finds the EEPROM
+# blank. The original embeds the Jaguar's boot ROMs and boots a cartridge, or a
+# disc, through a high-level BIOS of its own, so no system file is needed. A
+# disc comes as a .cdi, or as a .chd that says where its sessions begin.
 id: virtualjaguar
-systems: [jaguar]
+systems: [jaguar, jaguarcd]
 
 origin:
   repository: libretro/virtualjaguar-libretro
